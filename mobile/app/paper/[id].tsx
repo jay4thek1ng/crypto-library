@@ -1,3 +1,4 @@
+import { hasBook } from '../../src/books';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -74,8 +75,11 @@ export default function PaperScreen() {
       </View>
       {item.summary ? <Text style={[styles.summary, { color: colors.text }]}>{item.summary}</Text> : null}
       <View style={styles.actions}>
+        {hasBook(item.id) ? (
+          <Button label="Read illustrated edition" kind="primary" onPress={() => router.push({ pathname: '/book/[id]', params: { id: item.id } })} />
+        ) : null}
         {canRead ? (
-          <Button label={item.kind === 'html' ? 'Read document' : 'Read'} kind="primary" onPress={() => router.push({ pathname: '/read/[id]', params: { id: item.id } })} />
+          <Button label={item.kind === 'html' ? 'Read document' : hasBook(item.id) ? 'Read original PDF' : 'Read'} kind={hasBook(item.id) ? undefined : 'primary'} onPress={() => router.push({ pathname: '/read/[id]', params: { id: item.id } })} />
         ) : null}
         <Button label={library.isWanted(item.id) ? '✓ Want to Read' : '+ Want to Read'} onPress={() => library.toggleWant(item.id)} />
         {item.sourceUrl ? <Button label="Open official page" onPress={() => void Linking.openURL(item.sourceUrl)} /> : null}

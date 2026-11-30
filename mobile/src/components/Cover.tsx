@@ -29,7 +29,7 @@ export function Cover({ item, width, saved }: { item: LibraryItem; width: number
       ]}
     >
       {source ? (
-        <Image source={source} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors />
+        <Image source={source} style={[StyleSheet.absoluteFill, styles.fill]} resizeMode="cover" accessibilityIgnoresInvertColors />
       ) : (
         <View style={styles.fallback}>
           <View style={styles.markerRow}>
@@ -52,6 +52,7 @@ export function Cover({ item, width, saved }: { item: LibraryItem; width: number
 
 const styles = StyleSheet.create({
   cover: { borderRadius: 6, borderTopRightRadius: 12, borderBottomRightRadius: 12, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
+  fill: { width: '100%', height: '100%' },
   fallback: { flex: 1, paddingTop: 14, paddingRight: 10, paddingBottom: 12, paddingLeft: 16, justifyContent: 'space-between' },
   markerRow: { flexDirection: 'row', alignItems: 'center' },
   ticker: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },

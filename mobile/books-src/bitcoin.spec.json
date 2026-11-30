@@ -1,0 +1,61 @@
+{
+  "id": "bitcoin",
+  "title": "Bitcoin: A Peer-to-Peer Electronic Cash System",
+  "author": "Satoshi Nakamoto",
+  "titleLines": ["satoshin@gmx.com", "www.bitcoin.org"],
+  "year": 2008,
+  "source": {
+    "pdf": "library/layer-1s/bitcoin.pdf",
+    "url": "https://bitcoin.org/bitcoin.pdf",
+    "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
+    "extractedWith": "pdftotext -layout (poppler 25.03)"
+  },
+  "abstract": [9, 22],
+  "ranges": [
+    { "from": 1, "to": 8, "drop": true },
+    { "from": 9, "to": 22, "drop": true },
+    { "from": 57, "to": 74, "block": { "type": "figure", "figure": "bitcoin-transactions", "alt": "Chain of three transactions. Each holds the next owner's public key and the previous owner's signature; each owner signs a hash of the previous transaction and the next owner's public key with their private key, and the payee verifies it." } },
+    { "from": 98, "to": 107, "block": { "type": "figure", "figure": "bitcoin-timestamp", "alt": "Timestamp server: blocks of items are hashed, and each hash feeds into the next block." } },
+    { "from": 121, "to": 127, "block": { "type": "figure", "figure": "bitcoin-pow", "alt": "Two chained blocks, each with Prev Hash, Nonce and transactions." } },
+    { "from": 145, "to": 151, "list": "ol" },
+    { "from": 193, "to": 213, "block": { "type": "figure", "figure": "bitcoin-merkle", "alt": "Left: transactions hashed in a Merkle tree under the block header. Right: the same block after pruning Tx0 to Tx2, keeping only Hash01, Hash23, Hash2, Hash3 and Tx3." } },
+    { "from": 231, "to": 249, "block": { "type": "figure", "figure": "bitcoin-spv", "alt": "Longest proof-of-work chain of block headers, with the Merkle branch for Tx3 linking it to the Merkle root of one header." } },
+    { "from": 267, "to": 275, "block": { "type": "figure", "figure": "bitcoin-combining", "alt": "A transaction with several inputs and outputs." } },
+    { "from": 294, "to": 308, "block": { "type": "figure", "figure": "bitcoin-privacy", "alt": "Traditional privacy model: identities and transactions go through a trusted third party to the counterparty, with a wall before the public. New privacy model: a wall between identities and transactions, which are public." } },
+    { "from": 332, "to": 334, "block": { "type": "defs", "items": [
+      { "term": [{ "t": "v", "v": "p" }], "def": "probability an honest node finds the next block" },
+      { "term": [{ "t": "v", "v": "q" }], "def": "probability the attacker finds the next block" },
+      { "term": [{ "t": "sub", "b": [{ "t": "v", "v": "q" }], "s": [{ "t": "v", "v": "z" }] }], "def": "probability the attacker will ever catch up from z blocks behind" }
+    ] } },
+    { "from": 337, "to": 342, "block": { "type": "math", "eq": [
+      { "t": "sub", "b": [{ "t": "v", "v": "q" }], "s": [{ "t": "v", "v": "z" }] }, { "t": "o", "v": "=" },
+      { "t": "cases", "rows": [
+        { "expr": [{ "t": "n", "v": "1" }], "cond": [{ "t": "x", "v": "if " }, { "t": "v", "v": "p" }, { "t": "o", "v": "≤" }, { "t": "v", "v": "q" }] },
+        { "expr": [{ "t": "sup", "b": [{ "t": "paren", "c": [{ "t": "v", "v": "q" }, { "t": "o", "v": "/" }, { "t": "v", "v": "p" }] }], "s": [{ "t": "v", "v": "z" }] }], "cond": [{ "t": "x", "v": "if " }, { "t": "v", "v": "p" }, { "t": "o", "v": ">" }, { "t": "v", "v": "q" }] }
+      ] }
+    ] } },
+    { "from": 362, "to": 364, "block": { "type": "math", "eq": [
+      { "t": "v", "v": "λ" }, { "t": "o", "v": "=" }, { "t": "v", "v": "z" }, { "t": "frac", "n": [{ "t": "v", "v": "q" }], "d": [{ "t": "v", "v": "p" }] }
+    ] } },
+    { "from": 370, "to": 374, "block": { "type": "math", "eq": [
+      { "t": "sum", "from": [{ "t": "v", "v": "k" }, { "t": "o", "v": "=" }, { "t": "n", "v": "0" }], "to": [{ "t": "o", "v": "∞" }] },
+      { "t": "frac", "n": [{ "t": "sup", "b": [{ "t": "v", "v": "λ" }], "s": [{ "t": "v", "v": "k" }] }, { "t": "sup", "b": [{ "t": "v", "v": "e" }], "s": [{ "t": "o", "v": "−" }, { "t": "v", "v": "λ" }] }], "d": [{ "t": "v", "v": "k" }, { "t": "o", "v": "!" }] },
+      { "t": "o", "v": "⋅" },
+      { "t": "cases", "rows": [
+        { "expr": [{ "t": "sup", "b": [{ "t": "paren", "c": [{ "t": "v", "v": "q" }, { "t": "o", "v": "/" }, { "t": "v", "v": "p" }] }], "s": [{ "t": "paren", "c": [{ "t": "v", "v": "z" }, { "t": "o", "v": "−" }, { "t": "v", "v": "k" }] }] }], "cond": [{ "t": "x", "v": "if " }, { "t": "v", "v": "k" }, { "t": "o", "v": "≤" }, { "t": "v", "v": "z" }] },
+        { "expr": [{ "t": "n", "v": "1" }], "cond": [{ "t": "x", "v": "if " }, { "t": "v", "v": "k" }, { "t": "o", "v": ">" }, { "t": "v", "v": "z" }] }
+      ] }
+    ] } },
+    { "from": 378, "to": 381, "block": { "type": "math", "eq": [
+      { "t": "n", "v": "1" }, { "t": "o", "v": "−" },
+      { "t": "sum", "from": [{ "t": "v", "v": "k" }, { "t": "o", "v": "=" }, { "t": "n", "v": "0" }], "to": [{ "t": "v", "v": "z" }] },
+      { "t": "frac", "n": [{ "t": "sup", "b": [{ "t": "v", "v": "λ" }], "s": [{ "t": "v", "v": "k" }] }, { "t": "sup", "b": [{ "t": "v", "v": "e" }], "s": [{ "t": "o", "v": "−" }, { "t": "v", "v": "λ" }] }], "d": [{ "t": "v", "v": "k" }, { "t": "o", "v": "!" }] },
+      { "t": "paren", "c": [{ "t": "n", "v": "1" }, { "t": "o", "v": "−" }, { "t": "sup", "b": [{ "t": "paren", "c": [{ "t": "v", "v": "q" }, { "t": "o", "v": "/" }, { "t": "v", "v": "p" }] }], "s": [{ "t": "paren", "c": [{ "t": "v", "v": "z" }, { "t": "o", "v": "−" }, { "t": "v", "v": "k" }] }] }] }
+    ] } },
+    { "from": 385, "to": 400, "code": "c" },
+    { "from": 408, "to": 419, "table": true },
+    { "from": 421, "to": 432, "table": true },
+    { "from": 436, "to": 444, "table": true },
+    { "from": 466, "to": 479, "refs": true }
+  ]
+}

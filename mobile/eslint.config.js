@@ -4,6 +4,6 @@ const { defineConfig } = require('eslint/config');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/**', 'node_modules/**', 'web-build/**', 'assets/**', 'src/data/covers.ts', 'src/data/reader-assets.ts'],
+    ignores: ['dist/**', 'dist-web/**', 'node_modules/**', 'web-build/**', 'assets/**', 'src/data/covers.ts', 'src/data/reader-assets.ts'],
   },
 ]);
