@@ -1,5 +1,5 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Block, Book } from '../../books/types';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { Block, Book, ListBlock, Span } from '../../books/types';
 import type { BookTheme } from './book-theme';
 import { Figure } from './Figure';
 import { MathRow } from './MathView';
@@ -9,8 +9,53 @@ export const BOOK_FONTS = {
   italic: 'Literata_400Regular_Italic',
   semibold: 'Literata_600SemiBold',
   bold: 'Literata_700Bold',
+  boldItalic: 'Literata_700Bold_Italic',
   mono: 'monospace',
 };
+
+/** Renders inline spans (bold, italic, code, superscript, links) inside one Text. */
+export function RichText({ text, rich, theme, fontSize, lineHeight }: { text: string; rich?: Span[]; theme: BookTheme; fontSize: number; lineHeight: number }) {
+  if (!rich) return <>{text}</>;
+  return (
+    <>
+      {rich.map((s, i) => {
+        const style = [
+          s.b ? { fontFamily: s.i ? BOOK_FONTS.boldItalic : BOOK_FONTS.bold } : s.i ? { fontFamily: BOOK_FONTS.italic, fontStyle: 'italic' as const } : null,
+          s.code ? { fontFamily: BOOK_FONTS.mono, fontSize: fontSize * 0.86, backgroundColor: theme.codeBg } : null,
+          s.sup ? { fontSize: fontSize * 0.68, lineHeight } : null,
+          s.href ? { color: theme.accent, textDecorationLine: 'underline' as const, textDecorationColor: theme.rule } : null,
+        ];
+        const content = s.t;
+        return (
+          <Text key={i} style={style} onPress={s.href ? () => void Linking.openURL(s.href!) : undefined} suppressHighlighting>
+            {s.sup ? <Text style={styles.supLift}>{content}</Text> : content}
+          </Text>
+        );
+      })}
+    </>
+  );
+}
+
+function ListView({ list, theme, fontSize, lineHeight, depth }: { list: ListBlock; theme: BookTheme; fontSize: number; lineHeight: number; depth: number }) {
+  const gap = Math.round(fontSize * 0.85);
+  const body = { fontFamily: BOOK_FONTS.body, fontSize, lineHeight, color: theme.ink };
+  const start = list.start ?? 1;
+  return (
+    <View style={{ gap: gap * 0.5, marginTop: depth ? gap * 0.5 : 0 }}>
+      {list.items.map((item, i) => (
+        <View key={i} style={styles.li}>
+          <Text style={[body, { width: list.type === 'ol' ? 30 : 20, color: theme.accent, fontFamily: BOOK_FONTS.semibold }]}>
+            {list.type === 'ol' ? (depth ? `${String.fromCharCode(97 + i)}.` : `${start + i}.`) : depth ? '◦' : '•'}
+          </Text>
+          <View style={styles.liText}>
+            <Text style={body}><RichText text={item.text} rich={item.rich} theme={theme} fontSize={fontSize} lineHeight={lineHeight} /></Text>
+            {item.sub ? <ListView list={item.sub} theme={theme} fontSize={fontSize} lineHeight={lineHeight} depth={depth + 1} /> : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 interface Props { block: Block; theme: BookTheme; fontSize: number; lineHeight: number; width: number; cont?: boolean; first?: boolean; fitH?: number }
 
@@ -22,18 +67,28 @@ export function BlockView({ block, theme, fontSize, lineHeight, width, cont, fir
       return (
         <Text style={[body, { marginBottom: gap }]}>
           {!cont && !first ? '\u2003' : ''}
+          <RichText text={block.text} rich={block.rich} theme={theme} fontSize={fontSize} lineHeight={lineHeight} />
+        </Text>
+      );
+    case 'note':
+      return (
+        <Text style={[body, { fontFamily: BOOK_FONTS.italic, fontStyle: 'italic', fontSize: fontSize * 0.92, lineHeight: lineHeight * 0.92, color: theme.ink2, marginBottom: gap, textAlign: 'center', paddingHorizontal: 6 }]}>
+          <RichText text={block.text} rich={block.rich} theme={theme} fontSize={fontSize * 0.92} lineHeight={lineHeight * 0.92} />
+        </Text>
+      );
+    case 'h': {
+      const size = fontSize * (block.level <= 3 ? 1.18 : 1.05);
+      return (
+        <Text style={{ fontFamily: block.level <= 3 ? BOOK_FONTS.bold : BOOK_FONTS.semibold, fontSize: size, lineHeight: Math.round(size * 1.35), color: block.level <= 3 ? theme.ink : theme.accent, marginTop: gap * 0.9, marginBottom: gap * 0.8 }}>
           {block.text}
         </Text>
       );
+    }
     case 'ol':
+    case 'ul':
       return (
-        <View style={{ marginBottom: gap, gap: gap * 0.5 }}>
-          {block.items.map((item, i) => (
-            <View key={i} style={styles.li}>
-              <Text style={[body, styles.liNum, { color: theme.accent, fontFamily: BOOK_FONTS.semibold }]}>{i + 1})</Text>
-              <Text style={[body, styles.liText]}>{item}</Text>
-            </View>
-          ))}
+        <View style={{ marginBottom: gap }}>
+          <ListView list={block} theme={theme} fontSize={fontSize} lineHeight={lineHeight} depth={0} />
         </View>
       );
     case 'figure':
@@ -66,6 +121,20 @@ export function BlockView({ block, theme, fontSize, lineHeight, width, cont, fir
         </ScrollView>
       );
     case 'table':
+      if (block.head) {
+        return (
+          <View style={[styles.table, styles.tableWide, { borderColor: theme.rule, marginBottom: gap }]}>
+            <View style={[styles.trFlex, styles.trHead, { backgroundColor: theme.codeBg }]}>
+              {block.head.map((cell, j) => <Text key={j} style={[styles.tdFlex, j === 0 && styles.tdFirst, { color: theme.accent, fontFamily: BOOK_FONTS.semibold }]}>{cell}</Text>)}
+            </View>
+            {block.rows.map((row, i) => (
+              <View key={i} style={[styles.trFlex, { borderTopColor: theme.rule }]}>
+                {row.map((cell, j) => <Text key={j} style={[styles.tdFlex, j === 0 && styles.tdFirst, { color: theme.ink, fontFamily: j === 0 ? BOOK_FONTS.body : BOOK_FONTS.mono }]}>{cell}</Text>)}
+              </View>
+            ))}
+          </View>
+        );
+      }
       return (
         <View style={[styles.table, { borderColor: theme.rule, marginBottom: gap }]}>
           <Text style={[styles.tableTitle, { color: theme.accent, fontFamily: BOOK_FONTS.semibold }]}>{block.title}</Text>
@@ -95,11 +164,11 @@ export function BlockView({ block, theme, fontSize, lineHeight, width, cont, fir
 export function ChapterHeading({ book, index, theme, fontSize }: { book: Book; index: number; theme: BookTheme; fontSize: number }) {
   const chapter = book.chapters[index];
   return (
-    <View style={{ height: Math.round(fontSize * 5.2), justifyContent: 'flex-end', paddingBottom: fontSize * 0.9 }}>
+    <View style={{ minHeight: Math.round(fontSize * 5.2), justifyContent: 'flex-end', paddingBottom: fontSize * 0.9 }}>
       <Text style={{ fontFamily: BOOK_FONTS.semibold, fontSize: 12, letterSpacing: 2.4, color: theme.accent, textTransform: 'uppercase' }}>
-        {chapter.number != null ? `Section ${chapter.number}` : chapter.title === 'Abstract' ? 'Summary' : 'Sources'}
+        {chapter.kicker ?? (chapter.number != null ? `Section ${chapter.number}` : chapter.title === 'Abstract' ? 'Summary' : 'Sources')}
       </Text>
-      <Text style={{ fontFamily: BOOK_FONTS.bold, fontSize: fontSize * 1.45, lineHeight: fontSize * 1.8, color: theme.ink, marginTop: 4 }} numberOfLines={2}>
+      <Text style={{ fontFamily: BOOK_FONTS.bold, fontSize: chapter.title.length > 44 ? fontSize * 1.2 : fontSize * 1.45, lineHeight: chapter.title.length > 44 ? fontSize * 1.5 : fontSize * 1.8, color: theme.ink, marginTop: 4 }} numberOfLines={2}>
         {chapter.title}
       </Text>
       <View style={{ height: 2, width: 44, backgroundColor: theme.accent, marginTop: 8, borderRadius: 1 }} />
@@ -109,7 +178,12 @@ export function ChapterHeading({ book, index, theme, fontSize }: { book: Book; i
 
 const styles = StyleSheet.create({
   li: { flexDirection: 'row', alignItems: 'flex-start' },
-  liNum: { width: 28 },
+  supLift: { position: 'relative', top: -6 },
+  tableWide: { alignSelf: 'stretch' },
+  trHead: { minHeight: 30, borderTopWidth: 0 },
+  trFlex: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, minHeight: 25, paddingVertical: 4, alignItems: 'center' },
+  tdFlex: { flex: 1, fontSize: 12, lineHeight: 16, textAlign: 'right' },
+  tdFirst: { flex: 1.7, textAlign: 'left' },
   liText: { flex: 1 },
   figure: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10, alignItems: 'center' },
   math: { alignItems: 'center', justifyContent: 'center' },

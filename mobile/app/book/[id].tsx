@@ -19,6 +19,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getBook } from '../../src/books';
+import { useReducedMotion } from '../../src/lib/reduced-motion';
 import { chapterStarts, paginate } from '../../src/books/paginate';
 import type { Book, Page } from '../../src/books/types';
 import { BOOK_THEMES, type BookTheme } from '../../src/components/book/book-theme';
@@ -59,6 +60,7 @@ function Reader({ book, params }: { book: Book; params: { page?: string; theme?:
   const lineHeight = Math.round(fontSize * 1.62);
   const [showContents, setShowContents] = useState(params.contents === '1');
   const [showType, setShowType] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   const pageW = width;
   const pageH = height - insets.top - insets.bottom - TOP_BAR - BOTTOM_BAR;
@@ -174,9 +176,10 @@ function Reader({ book, params }: { book: Book; params: { page?: string; theme?:
             padX={padX}
             padY={padY}
             theme={theme}
+            reduceMotion={reduceMotion}
           >
             {p.kind === 'cover' ? (
-              <CoverPage book={book} source={coverSrc} theme={theme} h={pageH - 16 - padY * 2} onOpen={() => goTo(1)} sections={book.chapters.length} />
+              <CoverPage reduceMotion={reduceMotion} book={book} source={coverSrc} theme={theme} h={pageH - 16 - padY * 2} onOpen={() => goTo(1)} sections={book.chapters.length} />
             ) : p.kind === 'title' ? (
               <TitlePage book={book} theme={theme} fontSize={fontSize} />
             ) : (
@@ -264,42 +267,56 @@ function Reader({ book, params }: { book: Book; params: { page?: string; theme?:
   );
 }
 
-function PageCell({ i, near, scrollX, pageW, pageH, sheetW, padX, padY, theme, children }: {
-  i: number; near: boolean; scrollX: Animated.Value; pageW: number; pageH: number; sheetW: number; padX: number; padY: number; theme: BookTheme; children: React.ReactNode;
+function PageCell({ i, near, scrollX, pageW, pageH, sheetW, padX, padY, theme, reduceMotion, children }: {
+  i: number; near: boolean; scrollX: Animated.Value; pageW: number; pageH: number; sheetW: number; padX: number; padY: number; theme: BookTheme; reduceMotion: boolean; children: React.ReactNode;
 }) {
-  // Page-turn feel: the page you are leaving stays put and sinks back a little while the next
-  // page slides over it with a soft curl shadow on its leading edge.
+  const sheet = (
+    <View style={[styles.sheet, { width: sheetW, backgroundColor: theme.page, borderColor: theme.pageEdge, paddingHorizontal: padX, paddingVertical: padY }]}>
+      {near ? children : null}
+      <View pointerEvents="none" style={styles.gutter}>
+        <LinearGradient colors={['rgba(0,0,0,0)', theme.key === 'dark' ? 'rgba(0,0,0,0.35)' : 'rgba(80,50,20,0.10)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+      </View>
+    </View>
+  );
+  if (reduceMotion) {
+    // Reduced motion: a plain slide that follows the finger, no 3D, no shadows moving.
+    return <View style={[styles.cell, { width: pageW, height: pageH }]}>{sheet}</View>;
+  }
+  // Page turn. The page under your finger follows the drag (paging scroll view) and snaps.
+  // The page you leave stays put, sinks back and darkens; the next page swings in from the
+  // right, hinged at its spine edge, with a deep fold shadow on its leading edge and a
+  // shadow cast onto the page beneath. Only transform and opacity animate (native driver).
   const leave = { inputRange: [i * pageW, (i + 1) * pageW], extrapolate: 'clamp' as const };
   const enter = { inputRange: [(i - 1) * pageW, i * pageW], extrapolate: 'clamp' as const };
   const translateX = scrollX.interpolate({ ...leave, outputRange: [0, pageW] });
-  const fade = scrollX.interpolate({ inputRange: [i * pageW, (i + 0.85) * pageW, (i + 1) * pageW], outputRange: [1, 0.6, 0], extrapolate: 'clamp' });
-  const scale = scrollX.interpolate({ ...leave, outputRange: [1, 0.93] });
-  const dim = scrollX.interpolate({ ...leave, outputRange: [0, 0.38] });
-  const rotateY = scrollX.interpolate({ ...enter, outputRange: ['-9deg', '0deg'] });
-  const curl = scrollX.interpolate({ ...enter, outputRange: [1, 0] });
+  const fade = scrollX.interpolate({ inputRange: [i * pageW, (i + 0.9) * pageW, (i + 1) * pageW], outputRange: [1, 0.85, 0], extrapolate: 'clamp' });
+  const scale = scrollX.interpolate({ ...leave, outputRange: [1, 0.88] });
+  const dim = scrollX.interpolate({ ...leave, outputRange: [0, 0.6] });
+  const rotateY = scrollX.interpolate({ ...enter, outputRange: ['-42deg', '0deg'] });
+  const lift = scrollX.interpolate({ ...enter, outputRange: [1.04, 1] });
+  const fold = scrollX.interpolate({ inputRange: [(i - 1) * pageW, (i - 0.15) * pageW, i * pageW], outputRange: [1, 0.85, 0], extrapolate: 'clamp' });
   return (
     <View style={{ width: pageW, height: pageH, zIndex: i }}>
-      <Animated.View style={[styles.cell, { opacity: fade, transform: [{ perspective: 1400 }, { translateX }, { scale }, { rotateY }] }]}>
-        <View style={[styles.sheet, { width: sheetW, backgroundColor: theme.page, borderColor: theme.pageEdge, paddingHorizontal: padX, paddingVertical: padY }]}>
-          {near ? children : null}
-          <Animated.View pointerEvents="none" style={[styles.curl, { opacity: curl }]}>
-            <LinearGradient colors={['rgba(0,0,0,0.22)', 'rgba(0,0,0,0.06)', 'rgba(0,0,0,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-          </Animated.View>
-          <View pointerEvents="none" style={[styles.gutter]}>
-            <LinearGradient colors={['rgba(0,0,0,0)', theme.key === 'dark' ? 'rgba(0,0,0,0.35)' : 'rgba(80,50,20,0.08)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-          </View>
-        </View>
+      <Animated.View style={[styles.cell, { opacity: fade, transformOrigin: 'left center', transform: [{ perspective: 900 }, { translateX }, { scale }, { rotateY }, { scaleY: lift }] }]}>
+        <Animated.View pointerEvents="none" style={[styles.cast, { left: (pageW - sheetW) / 2 - 46, opacity: fold }]}>
+          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0.5)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+        {sheet}
+        <Animated.View pointerEvents="none" style={[styles.foldShade, { left: (pageW - sheetW) / 2, opacity: fold }]}>
+          <LinearGradient colors={['rgba(0,0,0,0.42)', 'rgba(255,255,255,0.28)', 'rgba(0,0,0,0.12)', 'rgba(0,0,0,0)']} locations={[0, 0.1, 0.35, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: dim }]} />
       </Animated.View>
     </View>
   );
 }
 
-function CoverPage({ book, source, theme, h, onOpen, sections }: { book: Book; source: unknown; theme: BookTheme; h: number; onOpen: () => void; sections: number }) {
-  const [open] = useState(() => new Animated.Value(0));
+function CoverPage({ book, source, theme, h, onOpen, sections, reduceMotion }: { reduceMotion: boolean; book: Book; source: unknown; theme: BookTheme; h: number; onOpen: () => void; sections: number }) {
+  const [open] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
   useEffect(() => {
+    if (reduceMotion) return;
     Animated.timing(open, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
-  }, [open]);
+  }, [open, reduceMotion]);
   const coverH = Math.min(h - 96, 560);
   const coverW = coverH / 1.5;
   return (
@@ -338,8 +355,9 @@ function TitlePage({ book, theme, fontSize }: { book: Book; theme: BookTheme; fo
       ))}
       <View style={[styles.ornament, { backgroundColor: theme.accent, marginTop: 30 }]} />
       <Text style={[styles.sourceNote, { color: theme.ink2 }]}>
-        Text set from the original PDF ({book.source.url}), word for word. Diagrams and equations redrawn for screens.
+        Text set word for word from {book.source.url}. Diagrams and equations redrawn for screens.
       </Text>
+      {book.license ? <Text style={[styles.sourceNote, { color: theme.ink2, marginTop: 6 }]}>{book.license.notice}</Text> : null}
     </View>
   );
 }
@@ -391,7 +409,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  curl: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 26 },
+  cast: { position: 'absolute', top: 14, bottom: 14, width: 46 },
+  foldShade: { position: 'absolute', top: 8, bottom: 8, width: 90 },
   gutter: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 14 },
   bottomBar: { borderTopWidth: StyleSheet.hairlineWidth, minHeight: BOTTOM_BAR },
   track: { height: 3 },

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 import { FIGURE_ASPECT } from '../../books/figure-sizes';
 import * as BTC from './BitcoinFigures';
+import * as ETH from './EthereumFigures';
 import type { FigureColors } from './svg-kit';
 
 const FIGURES: Record<string, ComponentType<{ c: FigureColors }>> = {
@@ -13,6 +14,12 @@ const FIGURES: Record<string, ComponentType<{ c: FigureColors }>> = {
   'bitcoin-spv': BTC.SimplifiedPaymentVerification,
   'bitcoin-combining': BTC.CombiningValue,
   'bitcoin-privacy': BTC.Privacy,
+  'eth-utxo-transition': ETH.UtxoTransition,
+  'eth-blocks': ETH.Blocks,
+  'eth-spv': ETH.Spv,
+  'eth-ether-transition': ETH.EtherTransition,
+  'eth-apply-block': ETH.ApplyBlock,
+  'eth-inflation': ETH.Inflation,
 };
 
 export function Figure({ id, alt, width, maxHeight, colors }: { id: string; alt: string; width: number; maxHeight?: number; colors: FigureColors }) {

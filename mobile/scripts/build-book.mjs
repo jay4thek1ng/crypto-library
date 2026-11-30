@@ -36,7 +36,7 @@ function parseList(lines) {
     if (m) items.push([m[1]]);
     else if (raw.trim() && items.length) items[items.length - 1].push(raw);
   }
-  return items.map((parts) => joinLines(parts));
+  return items.map((parts) => ({ text: joinLines(parts) }));
 }
 
 function parseRefs(lines) {
@@ -114,6 +114,7 @@ export function buildBook(spec, layoutText) {
     titleLines: spec.titleLines ?? [],
     year: spec.year ?? null,
     source: spec.source,
+    license: spec.license,
     chapters,
   };
 }

@@ -1,0 +1,28 @@
+{
+  "id": "ethereum-white",
+  "title": "Ethereum Whitepaper",
+  "author": "Vitalik Buterin",
+  "titleLines": ["A Next-Generation Smart Contract and Decentralized Application Platform", "2014 · ethereum.org edition"],
+  "year": 2014,
+  "kicker": "Chapter {n}",
+  "source": {
+    "pdf": "library/docs/ethereum-white.html",
+    "url": "https://ethereum.org/en/whitepaper/",
+    "file": "https://github.com/ethereum/ethereum-org-website/blob/14ee8a96bb040118003c07a66f5152699d1be59f/public/content/whitepaper/index.md",
+    "sha256": "",
+    "extractedWith": "marked lexer from the ethereum.org Markdown source (commit 14ee8a9)"
+  },
+  "license": {
+    "name": "MIT",
+    "notice": "Copyright (c) 2019-2026 ethereum.org contributors. Licensed under the MIT License."
+  },
+  "dropHtml": ["<WhitepaperBridge />"],
+  "figures": {
+    "ethereum-state-transition.png": { "figure": "eth-utxo-transition", "alt": "Bitcoin as a state transition system: a state of UTXO, a transaction that spends two UTXO with signatures and creates three new ones, and the resulting new state." },
+    "ethereum-blocks.png": { "figure": "eth-blocks", "alt": "Blocks 5624, 5625 and 5626, each holding a time, a nonce, the previous block's hash and a list of transactions, chained by hash." },
+    "spv-bitcoin.png": { "figure": "eth-spv", "alt": "Left: a Merkle branch from a transaction up to the root proves it is in the block. Right: changing the transaction to pay Eve changes hashes up the tree, so hash(94bc+a8b5) no longer equals d8ca and the proof fails." },
+    "ether-state-transition.png": { "figure": "eth-ether-transition", "alt": "Ethereum state transition: a transaction from 14c5f8ba sends 10 ether with data 2, CHARLIE to contract bb75a980, which stores CHARLIE at index 2; balances change from 1024 to 1014 and from 5202 to 5212." },
+    "ethereum-apply-block-diagram.png": { "figure": "eth-apply-block", "alt": "Applying a block: S[0] goes through APPLY with Tx[0] to S[1], then Tx[1] to S[2], and so on to S[n], then the block reward is paid to give S_FINAL." },
+    "ethereum-inflation.png": { "figure": "eth-inflation", "alt": "Chart of the long-term inflation rate in percent over about 100 years: it starts near 60 percent and falls quickly, approaching zero." }
+  }
+}

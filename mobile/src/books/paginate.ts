@@ -1,5 +1,5 @@
 import { FIGURE_ASPECT } from './figure-sizes';
-import type { Block, Book, Page, PagePiece } from './types';
+import type { Block, Book, ListBlock, ListItem, Page, PagePiece, Span } from './types';
 
 export interface PageMetrics {
   /** Width of the text column in px. */
@@ -36,13 +36,29 @@ export function textLines(text: string, cpl: number): number {
 export const paraGap = (m: PageMetrics) => Math.round(m.fontSize * 0.85);
 export const headingHeight = (m: PageMetrics) => Math.round(m.fontSize * 5.2);
 
+function itemHeight(item: ListItem, m: PageMetrics, depth: number): number {
+  const own = textLines(item.text, charsPerLine(m) - 4 - depth * 4) * m.lineHeight + paraGap(m) * 0.5;
+  return own + (item.sub ? item.sub.items.reduce((h, s) => h + itemHeight(s, m, depth + 1), 0) : 0);
+}
+
+export const headingBlockHeight = (text: string, m: PageMetrics, level: number) => {
+  const size = m.fontSize * (level <= 3 ? 1.18 : 1.05);
+  // Semibold display type runs about 10% wider than body text.
+  return textLines(text, charsPerLine(m, size * 1.1)) * Math.round(size * 1.35) + paraGap(m) * 1.7;
+};
+
 export function blockHeight(block: Block, m: PageMetrics): number {
   const gap = paraGap(m);
   switch (block.type) {
     case 'p':
       return textLines(block.text, charsPerLine(m)) * m.lineHeight + gap;
+    case 'note':
+      return textLines(block.text, charsPerLine(m, m.fontSize * 0.92) - 2) * m.lineHeight * 0.92 + gap;
+    case 'h':
+      return headingBlockHeight(block.text, m, block.level);
     case 'ol':
-      return block.items.reduce((h, item) => h + textLines(item, charsPerLine(m) - 4) * m.lineHeight + gap * 0.5, gap);
+    case 'ul':
+      return block.items.reduce((h, item) => h + itemHeight(item, m, 0), gap);
     case 'figure':
       return Math.min(m.width, 560) * (FIGURE_ASPECT[block.figure] ?? 0.6) + gap * 2.5;
     case 'math':
@@ -51,8 +67,14 @@ export function blockHeight(block: Block, m: PageMetrics): number {
       return block.items.reduce((h, item) => h + textLines(item.def, charsPerLine(m) - 6) * m.lineHeight, gap * 2);
     case 'code':
       return block.text.split('\n').length * 19 + 28 + gap;
-    case 'table':
-      return (block.rows.length + 1) * 25 + 24 + gap;
+    case 'table': {
+      if (!block.head) return (block.rows.length + 1) * 25 + 24 + gap;
+      // Header tables use flexible columns (first one 1.7x wider); cells wrap, so count lines per row.
+      const cols = block.head.length;
+      const colW = (Math.min(m.width, 640) - 24) / (cols + 0.7);
+      const lines = (row: string[]) => Math.max(...row.map((cell, j) => textLines(cell, Math.max(4, Math.floor((j === 0 ? colW * 1.7 : colW) / 6.6)))));
+      return [block.head, ...block.rows].reduce((h, row) => h + Math.max(25, lines(row) * 16 + 8), 0) + gap + 6;
+    }
     case 'refs': {
       const small = m.fontSize * 0.86;
       const lh = m.lineHeight * 0.86;
@@ -79,6 +101,42 @@ export function splitParagraph(text: string, lines: number, cpl: number): [strin
   return [text, ''];
 }
 
+/** Split rich spans at a character offset of their joined text (the space at the cut is dropped). */
+export function splitSpans(spans: Span[], at: number): [Span[], Span[]] {
+  const head: Span[] = [];
+  const tail: Span[] = [];
+  let pos = 0;
+  for (const s of spans) {
+    const end = pos + s.t.length;
+    if (end <= at) head.push(s);
+    else if (pos >= at) tail.push(s);
+    else {
+      head.push({ ...s, t: s.t.slice(0, at - pos) });
+      tail.push({ ...s, t: s.t.slice(at - pos) });
+    }
+    pos = end;
+  }
+  if (tail.length) tail[0] = { ...tail[0], t: tail[0].t.replace(/^ /, '') };
+  return [head.filter((s) => s.t), tail.filter((s) => s.t)];
+}
+
+function splitText(block: Extract<Block, { type: 'p' | 'note' }>, lines: number, cpl: number): [Block, Block] | null {
+  const [a, b] = splitParagraph(block.text, lines, cpl);
+  if (!a || !b) return null;
+  if (!block.rich) return [{ ...block, text: a }, { ...block, text: b }];
+  const [ra, rb] = splitSpans(block.rich, a.length);
+  return [{ ...block, text: a, rich: ra }, { ...block, text: b, rich: rb }];
+}
+
+function splitList(block: ListBlock, room: number, m: PageMetrics): [ListBlock, ListBlock] | null {
+  let used = paraGap(m);
+  let n = 0;
+  while (n < block.items.length && used + itemHeight(block.items[n], m, 0) <= room) used += itemHeight(block.items[n++], m, 0);
+  if (n === 0 || n === block.items.length) return null;
+  const start = block.start ?? 1;
+  return [{ ...block, items: block.items.slice(0, n) }, { ...block, items: block.items.slice(n), start: start + n }];
+}
+
 /**
  * Lay a book out into pages: a cover, a title page, then each chapter starting on a new page.
  * Heights are estimated from the font metrics; the page view scrolls if an estimate runs short,
@@ -89,7 +147,7 @@ export function paginate(book: Book, m: PageMetrics): Page[] {
   const budget = m.height;
   book.chapters.forEach((chapter, ci) => {
     let pieces: PagePiece[] = [{ kind: 'heading', chapter: ci }];
-    let used = headingHeight(m);
+    let used = headingHeight(m) + (chapter.title.length > 26 ? m.fontSize * 1.7 : 0);
     const push = () => {
       if (pieces.length) pages.push({ kind: 'content', chapter: ci, pieces });
       pieces = [];
@@ -100,7 +158,9 @@ export function paginate(book: Book, m: PageMetrics): Page[] {
     while (queue.length) {
       const { block, cont } = queue.shift()!;
       const h = blockHeight(block, m);
-      if (used + h <= budget) {
+      // Keep a sub-heading with at least three lines of what follows it.
+      const keep = block.type === 'h' ? 3 * m.lineHeight : 0;
+      if (used + h + keep <= budget) {
         pieces.push({ kind: 'block', chapter: ci, block, cont });
         used += h;
         continue;
@@ -108,8 +168,15 @@ export function paginate(book: Book, m: PageMetrics): Page[] {
       if (block.type === 'figure') {
         const room = budget - used - paraGap(m) * 2.5;
         const full = h - paraGap(m) * 2.5;
-        if (room >= full * 0.75) {
-          pieces.push({ kind: 'block', chapter: ci, block, cont, fitH: Math.floor(room) });
+        // A plate taller than a page is scaled to the page instead of overflowing it.
+        const oversized = full > budget - paraGap(m) * 2.5;
+        if (oversized && room < budget * 0.55) {
+          push();
+          queue.unshift({ block, cont });
+          continue;
+        }
+        if (room >= full * 0.75 || oversized) {
+          pieces.push({ kind: 'block', chapter: ci, block, cont, fitH: Math.floor(room * 0.95) });
           used = budget;
           continue;
         }
@@ -121,16 +188,25 @@ export function paginate(book: Book, m: PageMetrics): Page[] {
           continue;
         }
       }
-      if (block.type === 'p') {
-        const fit = Math.floor((budget - used - paraGap(m)) / m.lineHeight);
-        if (fit >= 2) {
-          const [head, tail] = splitParagraph(block.text, fit, charsPerLine(m));
-          if (head && tail) {
-            pieces.push({ kind: 'block', chapter: ci, block: { type: 'p', text: head }, cont });
-            push();
-            queue.unshift({ block: { type: 'p', text: tail }, cont: true });
-            continue;
-          }
+      if (block.type === 'p' || block.type === 'note') {
+        const lh = block.type === 'note' ? m.lineHeight * 0.92 : m.lineHeight;
+        const cpl = block.type === 'note' ? charsPerLine(m, m.fontSize * 0.92) - 2 : charsPerLine(m);
+        const fit = Math.floor((budget - used - paraGap(m)) / lh);
+        const parts = fit >= 2 ? splitText(block, fit, cpl) : null;
+        if (parts) {
+          pieces.push({ kind: 'block', chapter: ci, block: parts[0], cont });
+          push();
+          queue.unshift({ block: parts[1], cont: true });
+          continue;
+        }
+      }
+      if (block.type === 'ol' || block.type === 'ul') {
+        const parts = splitList(block, budget - used, m);
+        if (parts) {
+          pieces.push({ kind: 'block', chapter: ci, block: parts[0], cont });
+          push();
+          queue.unshift({ block: parts[1], cont: true });
+          continue;
         }
       }
       if (pieces.length === 0 || (pieces.length === 1 && pieces[0].kind === 'heading' && h > budget)) {

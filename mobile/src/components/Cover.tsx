@@ -29,7 +29,7 @@ export function Cover({ item, width, saved }: { item: LibraryItem; width: number
       ]}
     >
       {source ? (
-        <Image source={source} style={[StyleSheet.absoluteFill, styles.fill]} resizeMode="cover" accessibilityIgnoresInvertColors />
+        <Image source={source} style={[StyleSheet.absoluteFill, styles.fill]} resizeMode="cover" resizeMethod="resize" accessibilityIgnoresInvertColors />
       ) : (
         <View style={styles.fallback}>
           <View style={styles.markerRow}>

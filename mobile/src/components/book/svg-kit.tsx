@@ -11,9 +11,10 @@ export interface FigureColors {
 }
 
 const FONT = 'Literata_400Regular';
+export const MONO = 'monospace';
 
-export function Label({ x, y, lines, c, size = 10.5, anchor = 'middle', weight, italic, color }: {
-  x: number; y: number; lines: string | string[]; c: FigureColors; size?: number; anchor?: 'start' | 'middle' | 'end'; weight?: '400' | '600' | '700'; italic?: boolean; color?: string;
+export function Label({ x, y, lines, c, size = 10.5, anchor = 'middle', weight, italic, color, mono }: {
+  x: number; y: number; lines: string | string[]; c: FigureColors; size?: number; anchor?: 'start' | 'middle' | 'end'; weight?: '400' | '600' | '700'; italic?: boolean; color?: string; mono?: boolean;
 }) {
   const list = Array.isArray(lines) ? lines : [lines];
   const lh = size * 1.22;
@@ -26,7 +27,7 @@ export function Label({ x, y, lines, c, size = 10.5, anchor = 'middle', weight, 
           x={x}
           y={top + i * lh + size * 0.36}
           fontSize={size}
-          fontFamily={FONT}
+          fontFamily={mono ? MONO : FONT}
           fontWeight={weight}
           fontStyle={italic ? 'italic' : undefined}
           fill={color ?? c.ink}
@@ -39,8 +40,10 @@ export function Label({ x, y, lines, c, size = 10.5, anchor = 'middle', weight, 
   );
 }
 
-export function Box({ x, y, w, h, c, label, size, tone = 'box', r = 6, dashed, children }: {
+export function Box({ x, y, w, h, c, label, size, tone = 'box', r = 6, dashed, children, tint, mono, faint, labelColor }: {
   x: number; y: number; w: number; h: number; c: FigureColors; label?: string | string[]; size?: number; tone?: 'box' | 'box2' | 'none'; r?: number; dashed?: boolean; children?: ReactNode;
+  /** Colour-coded box: translucent fill and solid outline in this colour. */
+  tint?: string; mono?: boolean; faint?: boolean; labelColor?: string;
 }) {
   return (
     <G>
@@ -50,13 +53,14 @@ export function Box({ x, y, w, h, c, label, size, tone = 'box', r = 6, dashed, c
         width={w}
         height={h}
         rx={r}
-        fill={tone === 'none' ? 'none' : c[tone]}
-        stroke={c.ink}
-        strokeOpacity={0.75}
-        strokeWidth={1.1}
+        fill={tint ?? (tone === 'none' ? 'none' : c[tone])}
+        fillOpacity={tint ? 0.2 : 1}
+        stroke={tint ?? c.ink}
+        strokeOpacity={faint ? 0.35 : tint ? 0.95 : 0.75}
+        strokeWidth={tint ? 1.6 : 1.1}
         strokeDasharray={dashed ? '4 3' : undefined}
       />
-      {label ? <Label x={x + w / 2} y={y + h / 2} lines={label} c={c} size={size} /> : null}
+      {label ? <Label x={x + w / 2} y={y + h / 2} lines={label} c={c} size={size} mono={mono} color={labelColor ?? (faint ? c.muted : undefined)} /> : null}
       {children}
     </G>
   );

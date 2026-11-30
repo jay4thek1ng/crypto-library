@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ImageBackground, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -11,6 +11,7 @@ import { BookSpine, GOLD } from '../src/components/shelf/BookSpine';
 import { FaceOutBook } from '../src/components/shelf/FaceOutBook';
 import { ShelfRow } from '../src/components/shelf/ShelfRow';
 import { SHELF_ORDER } from '../src/data/shelves';
+import { asyncKv } from '../src/lib/async-kv';
 import { useLibrary } from '../src/lib/library-context';
 import { setPendingUpload } from '../src/lib/pending-upload';
 import { papersOnShelf, searchPapers } from '../src/lib/search';
@@ -21,6 +22,7 @@ const POST = require('../assets/wood/post.png');
 const FEATURED = ['bitcoin', 'ethereum-white', 'solana', 'uniswap-v3', 'chainlink-v2', 'cosmos', 'polkadot', 'filecoin'];
 
 type View_ = 'spines' | 'covers';
+const SHELF_VIEW_KEY = 'shelf.view.v1';
 
 export default function Bookshelf() {
   const router = useRouter();
@@ -28,7 +30,14 @@ export default function Bookshelf() {
   const library = useLibrary();
   const { width } = useWindowDimensions();
   const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<View_>('spines');
+  const [mode, setModeState] = useState<View_>('covers');
+  useEffect(() => {
+    void asyncKv.getItem(SHELF_VIEW_KEY).then((v) => { if (v === 'spines' || v === 'covers') setModeState(v); }).catch(() => undefined);
+  }, []);
+  const setMode = (m: View_) => {
+    setModeState(m);
+    void asyncKv.setItem(SHELF_VIEW_KEY, m).catch(() => undefined);
+  };
 
   const searched = useMemo(() => searchPapers(library.items, query), [library.items, query]);
   const hasQuery = query.trim().length > 0;
@@ -110,7 +119,7 @@ export default function Bookshelf() {
               accessibilityLabel="Search"
             />
             <View style={styles.toggle}>
-              {(['spines', 'covers'] as View_[]).map((m) => (
+              {(['covers', 'spines'] as View_[]).map((m) => (
                 <Pressable key={m} accessibilityRole="button" accessibilityState={{ selected: mode === m }} onPress={() => setMode(m)} style={[styles.toggleBtn, mode === m && styles.toggleOn]}>
                   <Text style={[styles.toggleText, mode === m && styles.toggleTextOn]}>{m === 'spines' ? 'Spines' : 'Covers'}</Text>
                 </Pressable>

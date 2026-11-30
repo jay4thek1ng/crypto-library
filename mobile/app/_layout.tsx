@@ -12,6 +12,7 @@ import {
   Literata_400Regular_Italic,
   Literata_600SemiBold,
   Literata_700Bold,
+  Literata_700Bold_Italic,
 } from '@expo-google-fonts/literata';
 import { LibraryProvider, useLibrary } from '../src/lib/library-context';
 import { useTheme } from '../src/theme';
@@ -20,7 +21,7 @@ void SplashScreen.preventAutoHideAsync();
 
 function SplashGate({ children }: { children: ReactNode }) {
   const library = useLibrary();
-  const [fontsLoaded, fontError] = useFonts({ Literata_400Regular, Literata_400Regular_Italic, Literata_600SemiBold, Literata_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ Literata_400Regular, Literata_400Regular_Italic, Literata_600SemiBold, Literata_700Bold, Literata_700Bold_Italic });
   const fontsDone = fontsLoaded || fontError != null;
   useEffect(() => {
     if (library.ready && fontsDone) void SplashScreen.hideAsync();

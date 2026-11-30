@@ -13,6 +13,10 @@
     "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
     "extractedWith": "pdftotext -layout (poppler 25.03)"
   },
+  "license": {
+    "name": "MIT",
+    "notice": "Copyright (c) 2008 Satoshi Nakamoto. Released under the MIT License with the Bitcoin v0.1 software as associated documentation."
+  },
   "chapters": [
     {
       "id": "abstract",
@@ -120,12 +124,24 @@
         {
           "type": "ol",
           "items": [
-            "New transactions are broadcast to all nodes.",
-            "Each node collects new transactions into a block.",
-            "Each node works on finding a difficult proof-of-work for its block.",
-            "When a node finds a proof-of-work, it broadcasts the block to all nodes.",
-            "Nodes accept the block only if all transactions in it are valid and not already spent.",
-            "Nodes express their acceptance of the block by working on creating the next block in the chain, using the hash of the accepted block as the previous hash."
+            {
+              "text": "New transactions are broadcast to all nodes."
+            },
+            {
+              "text": "Each node collects new transactions into a block."
+            },
+            {
+              "text": "Each node works on finding a difficult proof-of-work for its block."
+            },
+            {
+              "text": "When a node finds a proof-of-work, it broadcasts the block to all nodes."
+            },
+            {
+              "text": "Nodes accept the block only if all transactions in it are valid and not already spent."
+            },
+            {
+              "text": "Nodes express their acceptance of the block by working on creating the next block in the chain, using the hash of the accepted block as the previous hash."
+            }
           ]
         },
         {
