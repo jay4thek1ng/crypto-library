@@ -5,29 +5,10 @@ import eth from '../src/data/books/ethereum-white.json';
 import { FIGURE_ASPECT } from '../src/books/figure-sizes';
 import { paginate, proseOf } from '../src/books/paginate';
 import type { Block, Book, ListItem } from '../src/books/types';
+import { markdownText } from './md-text';
 
 const book = eth as Book;
 const root = join(__dirname, '..');
-
-/** Independent plain-text version of the Markdown source: no formatting marks, links as their text. */
-function sourceText(): string {
-  const md = readFileSync(join(root, 'books-src/ethereum-white.source.md'), 'utf8').replace(/^---\n[\s\S]*?\n---\n/, '');
-  return md
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/^\s*(?:[-*]|\d+\.)\s+/gm, ' ')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<\/?[a-z][^>]*>/gi, '')
-    .replace(/\{#[^}]+\}/g, '')
-    .replace(/\*\*/g, '')
-    .replace(/`/g, '')
-    .replace(/(^|[\s("])_(?=\S)/g, '$1')
-    .replace(/(\S)_(?=$|[\s.,;:)"])/gm, '$1')
-    .replace(/^#+\s+/gm, ' ')
-    .replace(/&quot;/g, '"')
-    .replace(/\\([*_\\[\]()#+\-.!`])/g, '$1')
-    .replace(/\s+/g, ' ');
-}
 
 function texts(block: Block): string[] {
   if (block.type === 'p' || block.type === 'note') return [block.text];
@@ -58,7 +39,7 @@ describe('Ethereum illustrated edition', () => {
   });
 
   it('keeps every sentence of prose and list text word for word', () => {
-    const src = sourceText();
+    const src = markdownText(readFileSync(join(root, 'books-src/ethereum-white.source.md'), 'utf8'));
     let checked = 0;
     for (const chapter of book.chapters) {
       for (const block of chapter.blocks) {

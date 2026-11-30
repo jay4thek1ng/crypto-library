@@ -1,0 +1,20 @@
+{
+  "id": "eip-4844",
+  "title": "EIP-4844: Shard Blob Transactions",
+  "author": "Vitalik Buterin, Dankrad Feist, Diederik Loerakker, George Kadianakis, Matt Garnett, Mofi Taiwo, Ansgar Dietrichs",
+  "titleLines": ["Shard Blob Transactions scale data-availability of Ethereum in a simple, forwards-compatible manner.", "Standards Track: Core · Final · created 2022-02-25"],
+  "year": 2022,
+  "linkBase": "https://eips.ethereum.org/EIPS/",
+  "source": {
+    "pdf": "library/docs/eip-4844.html",
+    "url": "https://eips.ethereum.org/EIPS/eip-4844",
+    "file": "https://github.com/ethereum/EIPs/blob/70471d02d48a81ca963407abe9c48706059dc8e8/EIPS/eip-4844.md",
+    "sha256": "2772bdb675d90d89ebb4bf74269e48c8ea46745e78161c8574ffa78328b31885",
+    "extractedWith": "marked lexer from the EIP Markdown source (ethereum/EIPs commit 70471d0)"
+  },
+  "license": {
+    "name": "CC0-1.0",
+    "notice": "Copyright and related rights waived via CC0 by the authors (public domain dedication)."
+  },
+  "figures": {}
+}

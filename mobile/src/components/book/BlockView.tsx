@@ -2,7 +2,7 @@ import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Block, Book, ListBlock, Span } from '../../books/types';
 import type { BookTheme } from './book-theme';
 import { Figure } from './Figure';
-import { MathRow } from './MathView';
+import { MathRow, mathWidth } from './MathView';
 
 export const BOOK_FONTS = {
   body: 'Literata_400Regular',
@@ -13,6 +13,9 @@ export const BOOK_FONTS = {
   mono: 'monospace',
 };
 
+/** Lets very long unbroken tokens (hashes, 77-digit constants) wrap inside narrow table cells. Display only. */
+const breakable = (cell: string) => cell.replace(/[^\s]{22,}/g, (tok) => tok.replace(/(.{16})/g, '$1\u200B'));
+
 /** Renders inline spans (bold, italic, code, superscript, links) inside one Text. */
 export function RichText({ text, rich, theme, fontSize, lineHeight }: { text: string; rich?: Span[]; theme: BookTheme; fontSize: number; lineHeight: number }) {
   if (!rich) return <>{text}</>;
@@ -22,13 +25,13 @@ export function RichText({ text, rich, theme, fontSize, lineHeight }: { text: st
         const style = [
           s.b ? { fontFamily: s.i ? BOOK_FONTS.boldItalic : BOOK_FONTS.bold } : s.i ? { fontFamily: BOOK_FONTS.italic, fontStyle: 'italic' as const } : null,
           s.code ? { fontFamily: BOOK_FONTS.mono, fontSize: fontSize * 0.86, backgroundColor: theme.codeBg } : null,
-          s.sup ? { fontSize: fontSize * 0.68, lineHeight } : null,
+          s.sup || s.sub ? { fontSize: fontSize * 0.68, lineHeight } : null,
           s.href ? { color: theme.accent, textDecorationLine: 'underline' as const, textDecorationColor: theme.rule } : null,
         ];
         const content = s.t;
         return (
           <Text key={i} style={style} onPress={s.href ? () => void Linking.openURL(s.href!) : undefined} suppressHighlighting>
-            {s.sup ? <Text style={styles.supLift}>{content}</Text> : content}
+            {s.sup ? <Text style={styles.supLift}>{content}</Text> : s.sub ? <Text style={styles.subDrop}>{content}</Text> : content}
           </Text>
         );
       })}
@@ -97,11 +100,30 @@ export function BlockView({ block, theme, fontSize, lineHeight, width, cont, fir
           <Figure id={block.figure} alt={block.alt} width={width - 8} maxHeight={fitH} colors={theme.figure} />
         </View>
       );
-    case 'math':
+    case 'math': {
+      const lines = [block.eq, ...(block.more ?? [])];
+      const base = fontSize * (block.more ? 1.05 : 1.2);
+      const room = width - (block.tag ? 34 : 0) - 8;
+      const widest = Math.max(...lines.map((line) => mathWidth(line, base)));
+      // Shrink an equation that would not fit the page, down to 70%; beyond that it scrolls sideways.
+      const size = widest > room ? Math.max(base * 0.7, base * (room / widest)) : base;
       return (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.math, { minWidth: width, paddingVertical: gap * 0.8 }]}>
-          <MathRow nodes={block.eq} size={fontSize * 1.2} color={theme.ink} />
-        </ScrollView>
+        <View style={styles.mathWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.mathScroll} contentContainerStyle={[styles.math, { minWidth: width - (block.tag ? 34 : 0), paddingVertical: gap * 0.8 }]}>
+            <View style={{ gap: gap * 0.6 }}>
+              {lines.map((line, i) => <MathRow key={i} nodes={line} size={size} color={theme.ink} />)}
+            </View>
+          </ScrollView>
+          {block.tag ? <Text style={[styles.tag, { color: theme.ink2, fontSize: fontSize * 0.86 }]}>({block.tag})</Text> : null}
+        </View>
+      );
+    }
+    case 'fn':
+      return (
+        <Text style={[body, { fontSize: fontSize * 0.8, lineHeight: lineHeight * 0.8, color: theme.ink2, marginBottom: gap * 0.8, borderLeftWidth: 2, borderLeftColor: theme.rule, paddingLeft: 10 }]}>
+          <Text style={{ color: theme.accent, fontFamily: BOOK_FONTS.semibold }}>{block.n}  </Text>
+          <RichText text={block.text} rich={block.rich} theme={theme} fontSize={fontSize * 0.8} lineHeight={lineHeight * 0.8} />
+        </Text>
       );
     case 'defs':
       return (
@@ -122,14 +144,17 @@ export function BlockView({ block, theme, fontSize, lineHeight, width, cont, fir
       );
     case 'table':
       if (block.head) {
+        // Columns of figures line up on the right; columns of words read better left-aligned.
+        const numeric = block.head.map((_, j) => j > 0 && block.rows.every((r) => /^[\s\d.,%×*+−-]*X?$/.test(r[j] ?? '')));
+        const align = (j: number) => (j === 0 ? styles.tdFirst : numeric[j] ? null : styles.tdLeft);
         return (
           <View style={[styles.table, styles.tableWide, { borderColor: theme.rule, marginBottom: gap }]}>
             <View style={[styles.trFlex, styles.trHead, { backgroundColor: theme.codeBg }]}>
-              {block.head.map((cell, j) => <Text key={j} style={[styles.tdFlex, j === 0 && styles.tdFirst, { color: theme.accent, fontFamily: BOOK_FONTS.semibold }]}>{cell}</Text>)}
+              {block.head.map((cell, j) => <Text key={j} style={[styles.tdFlex, align(j), { color: theme.accent, fontFamily: BOOK_FONTS.semibold }]}>{breakable(cell)}</Text>)}
             </View>
             {block.rows.map((row, i) => (
               <View key={i} style={[styles.trFlex, { borderTopColor: theme.rule }]}>
-                {row.map((cell, j) => <Text key={j} style={[styles.tdFlex, j === 0 && styles.tdFirst, { color: theme.ink, fontFamily: j === 0 ? BOOK_FONTS.body : BOOK_FONTS.mono }]}>{cell}</Text>)}
+                {row.map((cell, j) => <Text key={j} style={[styles.tdFlex, align(j), { color: theme.ink, fontFamily: j === 0 ? BOOK_FONTS.body : BOOK_FONTS.mono }]}>{breakable(cell)}</Text>)}
               </View>
             ))}
           </View>
@@ -179,14 +204,19 @@ export function ChapterHeading({ book, index, theme, fontSize }: { book: Book; i
 const styles = StyleSheet.create({
   li: { flexDirection: 'row', alignItems: 'flex-start' },
   supLift: { position: 'relative', top: -6 },
+  subDrop: { position: 'relative', top: 3 },
   tableWide: { alignSelf: 'stretch' },
   trHead: { minHeight: 30, borderTopWidth: 0 },
   trFlex: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, minHeight: 25, paddingVertical: 4, alignItems: 'center' },
   tdFlex: { flex: 1, fontSize: 12, lineHeight: 16, textAlign: 'right' },
   tdFirst: { flex: 1.7, textAlign: 'left' },
+  tdLeft: { textAlign: 'left', paddingLeft: 8 },
   liText: { flex: 1 },
   figure: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10, alignItems: 'center' },
   math: { alignItems: 'center', justifyContent: 'center' },
+  mathWrap: { flexDirection: 'row', alignItems: 'center' },
+  mathScroll: { flex: 1 },
+  tag: { width: 34, textAlign: 'right' },
   defs: { borderLeftWidth: 3, paddingLeft: 12, gap: 6 },
   defRow: { flexDirection: 'row', alignItems: 'flex-start' },
   defTerm: { width: 30, paddingTop: 2 },

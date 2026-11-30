@@ -8,31 +8,78 @@
 //
 // "## " starts a chapter, "###"/"####" become sub-headings. Paragraph text, lists, tables
 // and code are copied exactly; inline emphasis, code, links and <sup> are kept as spans.
+//
+// For papers transcribed from a PDF, the source may also use:
+//   (with "math": true in the spec) $...$ inline math and $$...$$ display math (TeX subset, see tex.mjs; \tag{n} numbers it,
+//   \\ splits lines), [^n] footnote markers with "[^n]: text" footnotes placed after the
+//   paragraph, "[n] text" lines for references, and \$ for a literal dollar sign.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { normalizeSpans, plain, richOrNull } from './book-inline.mjs';
+import { parseTex, texSpans } from './tex.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
-function inline(tokens, style = {}, state = { sup: false }) {
+const PLACEHOLDER = /⟦([mRF])(\d+)⟧/;
+
+/** Pull math, footnotes and footnote markers out before Markdown parsing, leaving placeholders. */
+function extract(body) {
+  const math = [];
+  const keep = (tex) => { math.push(tex.trim()); return math.length - 1; };
+  let out = body.replace(/^\$\$\s*\n?([\s\S]*?)\n?\s*\$\$[ \t]*$/gm, (_, tex) => `⟦M${keep(tex)}⟧`);
+  out = out.replace(/^\[\^(\d+)\]:[ \t]+/gm, (_, n) => `⟦F${n}⟧ `);
+  out = out.replace(/\[\^(\d+)\]/g, (_, n) => `⟦R${n}⟧`);
+  out = out.replace(/(?<!\\)\$((?:\\\$|[^$\n])+?)\$/g, (_, tex) => `⟦m${keep(tex)}⟧`);
+  return { body: out, math };
+}
+
+function displayMath(tex) {
+  let tag;
+  const body = tex.replace(/\\tag\{([^}]*)\}/, (_, t) => { tag = t; return ''; });
+  const [eq, ...more] = body.split(/\\\\/).map((line) => parseTex(line));
+  return { type: 'math', eq, ...(more.length ? { more } : {}), ...(tag ? { tag } : {}) };
+}
+
+// Base for relative links in the source being built (spec.linkBase); ethereum.org paths by default.
+let linkBase = 'https://ethereum.org/';
+
+function resolveHref(href) {
+  if (/^https?:\/\//.test(href)) return href;
+  if (href.startsWith('#')) return undefined;
+  // Links between Markdown files ("./eip-1559.md") point at the published page.
+  return new URL(href, linkBase).href.replace(/\.md(?=#|$)/, '');
+}
+
+function inline(tokens, style = {}, state = { sup: false }, math = []) {
   const out = [];
   for (const tok of tokens ?? []) {
     switch (tok.type) {
       case 'text':
       case 'escape':
-        if (tok.tokens && tok.tokens.length) out.push(...inline(tok.tokens, style, state));
-        else out.push({ t: decode(tok.text), ...style, ...(state.sup ? { sup: 1 } : {}) });
+        if (tok.tokens && tok.tokens.length) out.push(...inline(tok.tokens, style, state, math));
+        else {
+          const parts = decode(tok.text).split(new RegExp(PLACEHOLDER.source, 'g'));
+          for (let k = 0; k < parts.length; k += 3) {
+            if (parts[k]) out.push({ t: parts[k], ...style, ...(state.sup ? { sup: 1 } : {}) });
+            if (k + 1 >= parts.length) break;
+            const kind = parts[k + 1];
+            const n = Number(parts[k + 2]);
+            if (kind === 'm') out.push(...texSpans(math[n]).map((sp) => ({ ...(style.b ? { b: 1 } : {}), ...(style.href ? { href: style.href } : {}), ...sp, math: 1 })));
+            else if (kind === 'R') out.push({ t: String(n), sup: 1, fnref: 1 });
+            else if (kind === 'F') out.push({ t: '', fn: n });
+          }
+        }
         break;
-      case 'strong': out.push(...inline(tok.tokens, { ...style, b: 1 }, state)); break;
-      case 'em': out.push(...inline(tok.tokens, { ...style, i: 1 }, state)); break;
+      case 'strong': out.push(...inline(tok.tokens, { ...style, b: 1 }, state, math)); break;
+      case 'em': out.push(...inline(tok.tokens, { ...style, i: 1 }, state, math)); break;
       case 'codespan': out.push({ t: decode(tok.text), ...style, code: 1, ...(state.sup ? { sup: 1 } : {}) }); break;
       case 'link': {
-        const href = /^https?:\/\//.test(tok.href) ? tok.href : tok.href.startsWith('/') ? `https://ethereum.org${tok.href}` : undefined;
-        out.push(...inline(tok.tokens, href ? { ...style, href } : style, state));
+        const href = resolveHref(tok.href);
+        out.push(...inline(tok.tokens, href ? { ...style, href } : style, state, math));
         break;
       }
       case 'html':
@@ -54,15 +101,15 @@ function para(spans) {
   return rich ? { text: plain(s), rich } : { text: plain(s) };
 }
 
-function list(tok) {
+function list(tok, math) {
   return {
     type: tok.ordered ? 'ol' : 'ul',
     items: tok.items.map((item) => {
       const spans = [];
       let sub;
       for (const t of item.tokens) {
-        if (t.type === 'list') sub = list(t);
-        else if (t.type === 'text' || t.type === 'paragraph') spans.push(...inline(t.tokens ?? [{ type: 'text', text: t.text }]), { t: ' ' });
+        if (t.type === 'list') sub = list(t, math);
+        else if (t.type === 'text' || t.type === 'paragraph') spans.push(...inline(t.tokens ?? [{ type: 'text', text: t.text }], {}, { sup: false }, math), { t: ' ' });
         else if (t.type !== 'space') throw new Error(`Unhandled list child ${t.type}`);
       }
       return sub ? { ...para(spans), sub } : para(spans);
@@ -103,7 +150,10 @@ function htmlList(raw) {
 }
 
 export function buildMdBook(spec, source) {
-  const body = source.replace(/^---\n[\s\S]*?\n---\n/, '');
+  linkBase = spec.linkBase ?? 'https://ethereum.org/';
+  const stripped = source.replace(/^---\n[\s\S]*?\n---\n/, '');
+  // Math, footnote and reference syntax is opt-in (spec.math), so "$" stays literal in other sources.
+  const { body, math } = spec.math ? extract(stripped) : { body: stripped, math: [] };
   const tokens = marked.lexer(body);
   const chapters = [];
   let chapter = null;
@@ -136,14 +186,32 @@ export function buildMdBook(spec, source) {
           add({ type: 'figure', figure: fig.figure, alt: fig.alt, source: file });
           break;
         }
-        const p = para(inline(tok.tokens));
+        const display = tok.text.trim().match(/^⟦M(\d+)⟧$/);
+        if (display) { add(displayMath(math[Number(display[1])])); break; }
+        if (spec.math && /^\[\d+\] /.test(tok.text)) {
+          add({ type: 'refs', items: tok.text.split('\n').map((line) => {
+            const m = line.match(/^\[(\d+)\] (.*)$/);
+            if (!m) throw new Error(`Bad reference line: ${line}`);
+            return { n: Number(m[1]), text: decode(m[2].replace(/\\([$_*\[\]])/g, '$1')) };
+          }) });
+          break;
+        }
+        const spans = inline(tok.tokens, {}, { sup: false }, math);
+        const fnAt = spans.findIndex((sp) => sp.fn);
+        if (fnAt === 0) {
+          const n = spans[0].fn;
+          add({ type: 'fn', n, ...para(spans.slice(1)) });
+          break;
+        }
+        if (fnAt > 0) throw new Error('A footnote must start its own paragraph');
+        const p = para(spans);
         // A paragraph that is entirely italic is an editor's note from the publisher.
         const allItalic = p.rich && p.rich.every((s) => s.i);
         add(allItalic ? { type: 'note', ...p } : { type: 'p', ...p });
         break;
       }
       case 'list':
-        add(list(tok));
+        add(list(tok, math));
         break;
       case 'code':
         add({ type: 'code', lang: tok.lang || '', text: tok.text });
@@ -152,8 +220,8 @@ export function buildMdBook(spec, source) {
         add({
           type: 'table',
           title: '',
-          head: tok.header.map((c) => decode(c.text)),
-          rows: tok.rows.map((r) => r.map((c) => decode(c.text))),
+          head: tok.header.map((c) => plain(normalizeSpans(inline(c.tokens, {}, { sup: false }, math)))),
+          rows: tok.rows.map((r) => r.map((c) => plain(normalizeSpans(inline(c.tokens, {}, { sup: false }, math))))),
         });
         break;
       case 'html': {
@@ -172,7 +240,12 @@ export function buildMdBook(spec, source) {
     const i = chapters.findIndex((c) => c.title === title);
     if (i >= 0) chapters.splice(i, 1);
   }
-  chapters.forEach((c, i) => { c.number = i + 1; c.kicker = spec.kicker ? spec.kicker.replace('{n}', String(i + 1)) : undefined; });
+  chapters.forEach((c, i) => {
+    c.kicker = spec.kickers ? spec.kickers[i] ?? undefined : spec.kicker ? spec.kicker.replace('{n}', String(i + 1)) : undefined;
+    // With explicit kickers, the section number is the one printed in the paper ("Section 2"), if any.
+    c.number = spec.kickers ? (Number(c.kicker?.match(/(\d+)$/)?.[1]) || null) : i + 1;
+  });
+  if (spec.kickers && spec.kickers.length !== chapters.length) throw new Error(`spec.kickers has ${spec.kickers.length} entries for ${chapters.length} chapters`);
 
   return {
     id: spec.id,

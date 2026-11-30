@@ -1,0 +1,1679 @@
+{
+  "id": "eip-4844",
+  "title": "EIP-4844: Shard Blob Transactions",
+  "author": "Vitalik Buterin, Dankrad Feist, Diederik Loerakker, George Kadianakis, Matt Garnett, Mofi Taiwo, Ansgar Dietrichs",
+  "titleLines": [
+    "Shard Blob Transactions scale data-availability of Ethereum in a simple, forwards-compatible manner.",
+    "Standards Track: Core · Final · created 2022-02-25"
+  ],
+  "year": 2022,
+  "source": {
+    "pdf": "library/docs/eip-4844.html",
+    "url": "https://eips.ethereum.org/EIPS/eip-4844",
+    "file": "https://github.com/ethereum/EIPs/blob/70471d02d48a81ca963407abe9c48706059dc8e8/EIPS/eip-4844.md",
+    "sha256": "2772bdb675d90d89ebb4bf74269e48c8ea46745e78161c8574ffa78328b31885",
+    "extractedWith": "marked lexer from the EIP Markdown source (ethereum/EIPs commit 70471d0)"
+  },
+  "license": {
+    "name": "CC0-1.0",
+    "notice": "Copyright and related rights waived via CC0 by the authors (public domain dedication)."
+  },
+  "chapters": [
+    {
+      "id": "abstract",
+      "number": 1,
+      "title": "Abstract",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Introduce a new transaction format for \"blob-carrying transactions\" which contain a large amount of data that cannot be accessed by EVM execution, but whose commitment can be accessed. The format is intended to be fully compatible with the format that will be used in full sharding."
+        }
+      ]
+    },
+    {
+      "id": "motivation",
+      "number": 2,
+      "title": "Motivation",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Rollups are in the short and medium term, and possibly in the long term, the only trustless scaling solution for Ethereum. Transaction fees on L1 have been very high for months and there is greater urgency in doing anything required to help facilitate an ecosystem-wide move to rollups. Rollups are significantly reducing fees for many Ethereum users: Optimism and Arbitrum frequently provide fees that are ~3-8x lower than the Ethereum base layer itself, and ZK rollups, which have better data compression and can avoid including signatures, have fees ~40-100x lower than the base layer."
+        },
+        {
+          "type": "p",
+          "text": "However, even these fees are too expensive for many users. The long-term solution to the long-term inadequacy of rollups by themselves has always been data sharding, which would add ~16 MB per block of dedicated data space to the chain that rollups could use. However, data sharding will still take a considerable amount of time to finish implementing and deploying."
+        },
+        {
+          "type": "p",
+          "text": "This EIP provides a stop-gap solution until that point by implementing the transaction format that would be used in sharding, but not actually sharding those transactions. Instead, the data from this transaction format is simply part of the beacon chain and is fully downloaded by all consensus nodes (but can be deleted after only a relatively short delay). Compared to full data sharding, this EIP has a reduced cap on the number of these transactions that can be included, corresponding to a target of ~0.375 MB per block and a limit of ~0.75 MB.",
+          "rich": [
+            {
+              "t": "This EIP provides a stop-gap solution until that point by implementing the "
+            },
+            {
+              "t": "transaction format",
+              "i": 1
+            },
+            {
+              "t": " that would be used in sharding, but not actually sharding those transactions. Instead, the data from this transaction format is simply part of the beacon chain and is fully downloaded by all consensus nodes (but can be deleted after only a relatively short delay). Compared to full data sharding, this EIP has a reduced cap on the number of these transactions that can be included, corresponding to a target of ~0.375 MB per block and a limit of ~0.75 MB."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "specification",
+      "number": 3,
+      "title": "Specification",
+      "blocks": [
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Parameters"
+        },
+        {
+          "type": "table",
+          "title": "",
+          "head": [
+            "Constant",
+            "Value"
+          ],
+          "rows": [
+            [
+              "BLOB_TX_TYPE",
+              "Bytes1(0x03)"
+            ],
+            [
+              "BYTES_PER_FIELD_ELEMENT",
+              "32"
+            ],
+            [
+              "FIELD_ELEMENTS_PER_BLOB",
+              "4096"
+            ],
+            [
+              "BLS_MODULUS",
+              "52435875175126190479447740508185965837690552500527637822603658699938581184513"
+            ],
+            [
+              "VERSIONED_HASH_VERSION_KZG",
+              "Bytes1(0x01)"
+            ],
+            [
+              "POINT_EVALUATION_PRECOMPILE_ADDRESS",
+              "Bytes20(0x0A)"
+            ],
+            [
+              "POINT_EVALUATION_PRECOMPILE_GAS",
+              "50000"
+            ],
+            [
+              "MAX_BLOB_GAS_PER_BLOCK",
+              "786432"
+            ],
+            [
+              "TARGET_BLOB_GAS_PER_BLOCK",
+              "393216"
+            ],
+            [
+              "MIN_BASE_FEE_PER_BLOB_GAS",
+              "1"
+            ],
+            [
+              "BLOB_BASE_FEE_UPDATE_FRACTION",
+              "3338477"
+            ],
+            [
+              "GAS_PER_BLOB",
+              "2**17"
+            ],
+            [
+              "HASH_OPCODE_BYTE",
+              "Bytes1(0x49)"
+            ],
+            [
+              "HASH_OPCODE_GAS",
+              "3"
+            ],
+            [
+              "MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS",
+              "4096"
+            ]
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Type aliases"
+        },
+        {
+          "type": "table",
+          "title": "",
+          "head": [
+            "Type",
+            "Base type",
+            "Additional checks"
+          ],
+          "rows": [
+            [
+              "Blob",
+              "ByteVector[BYTES_PER_FIELD_ELEMENT * FIELD_ELEMENTS_PER_BLOB]",
+              ""
+            ],
+            [
+              "VersionedHash",
+              "Bytes32",
+              ""
+            ],
+            [
+              "KZGCommitment",
+              "Bytes48",
+              "Perform IETF BLS signature \"KeyValidate\" check but do allow the identity point"
+            ],
+            [
+              "KZGProof",
+              "Bytes48",
+              "Same as for KZGCommitment"
+            ]
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Cryptographic Helpers"
+        },
+        {
+          "type": "p",
+          "text": "Throughout this proposal we use cryptographic methods and classes defined in the corresponding consensus 4844 specs.",
+          "rich": [
+            {
+              "t": "Throughout this proposal we use cryptographic methods and classes defined in the corresponding "
+            },
+            {
+              "t": "consensus 4844 specs",
+              "href": "https://github.com/ethereum/consensus-specs/blob/86fb82b221474cc89387fa6436806507b3849d88/specs/deneb"
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Specifically, we use the following methods from polynomial-commitments.md:",
+          "rich": [
+            {
+              "t": "Specifically, we use the following methods from "
+            },
+            {
+              "t": "polynomial-commitments.md",
+              "href": "https://github.com/ethereum/consensus-specs/blob/86fb82b221474cc89387fa6436806507b3849d88/specs/deneb/polynomial-commitments.md",
+              "code": 1
+            },
+            {
+              "t": ":"
+            }
+          ]
+        },
+        {
+          "type": "ul",
+          "items": [
+            {
+              "text": "verify_kzg_proof()",
+              "rich": [
+                {
+                  "t": "verify_kzg_proof()",
+                  "href": "https://github.com/ethereum/consensus-specs/blob/86fb82b221474cc89387fa6436806507b3849d88/specs/deneb/polynomial-commitments.md#verify_kzg_proof",
+                  "code": 1
+                }
+              ]
+            },
+            {
+              "text": "verify_blob_kzg_proof_batch()",
+              "rich": [
+                {
+                  "t": "verify_blob_kzg_proof_batch()",
+                  "href": "https://github.com/ethereum/consensus-specs/blob/86fb82b221474cc89387fa6436806507b3849d88/specs/deneb/polynomial-commitments.md#verify_blob_kzg_proof_batch",
+                  "code": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Helpers"
+        },
+        {
+          "type": "code",
+          "lang": "python",
+          "text": "def kzg_to_versioned_hash(commitment: KZGCommitment) -> VersionedHash:\n    return VERSIONED_HASH_VERSION_KZG + sha256(commitment)[1:]"
+        },
+        {
+          "type": "p",
+          "text": "Approximates factor * e ** (numerator / denominator) using Taylor expansion:",
+          "rich": [
+            {
+              "t": "Approximates "
+            },
+            {
+              "t": "factor * e ** (numerator / denominator)",
+              "code": 1
+            },
+            {
+              "t": " using Taylor expansion:"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "python",
+          "text": "def fake_exponential(factor: int, numerator: int, denominator: int) -> int:\n    i = 1\n    output = 0\n    numerator_accum = factor * denominator\n    while numerator_accum > 0:\n        output += numerator_accum\n        numerator_accum = (numerator_accum * numerator) // (denominator * i)\n        i += 1\n    return output // denominator"
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Blob transaction"
+        },
+        {
+          "type": "p",
+          "text": "We introduce a new type of EIP-2718 transaction, \"blob transaction\", where the TransactionType is BLOB_TX_TYPE and the TransactionPayload is the RLP serialization of the following TransactionPayloadBody:",
+          "rich": [
+            {
+              "t": "We introduce a new type of "
+            },
+            {
+              "t": "EIP-2718",
+              "href": "https://eips.ethereum.org/EIPS/eip-2718"
+            },
+            {
+              "t": " transaction, \"blob transaction\", where the "
+            },
+            {
+              "t": "TransactionType",
+              "code": 1
+            },
+            {
+              "t": " is "
+            },
+            {
+              "t": "BLOB_TX_TYPE",
+              "code": 1
+            },
+            {
+              "t": " and the "
+            },
+            {
+              "t": "TransactionPayload",
+              "code": 1
+            },
+            {
+              "t": " is the RLP serialization of the following "
+            },
+            {
+              "t": "TransactionPayloadBody",
+              "code": 1
+            },
+            {
+              "t": ":"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "",
+          "text": "[chain_id, nonce, max_priority_fee_per_gas, max_fee_per_gas, gas_limit, to, value, data, access_list, max_fee_per_blob_gas, blob_versioned_hashes, y_parity, r, s]"
+        },
+        {
+          "type": "p",
+          "text": "The fields chain_id, nonce, max_priority_fee_per_gas, max_fee_per_gas, gas_limit, value, data, and access_list follow the same semantics as EIP-1559.",
+          "rich": [
+            {
+              "t": "The fields "
+            },
+            {
+              "t": "chain_id",
+              "code": 1
+            },
+            {
+              "t": ", "
+            },
+            {
+              "t": "nonce",
+              "code": 1
+            },
+            {
+              "t": ", "
+            },
+            {
+              "t": "max_priority_fee_per_gas",
+              "code": 1
+            },
+            {
+              "t": ", "
+            },
+            {
+              "t": "max_fee_per_gas",
+              "code": 1
+            },
+            {
+              "t": ", "
+            },
+            {
+              "t": "gas_limit",
+              "code": 1
+            },
+            {
+              "t": ", "
+            },
+            {
+              "t": "value",
+              "code": 1
+            },
+            {
+              "t": ", "
+            },
+            {
+              "t": "data",
+              "code": 1
+            },
+            {
+              "t": ", and "
+            },
+            {
+              "t": "access_list",
+              "code": 1
+            },
+            {
+              "t": " follow the same semantics as "
+            },
+            {
+              "t": "EIP-1559",
+              "href": "https://eips.ethereum.org/EIPS/eip-1559"
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The field to deviates slightly from the semantics with the exception that it MUST NOT be nil and therefore must always represent a 20-byte address. This means that blob transactions cannot have the form of a create transaction.",
+          "rich": [
+            {
+              "t": "The field "
+            },
+            {
+              "t": "to",
+              "code": 1
+            },
+            {
+              "t": " deviates slightly from the semantics with the exception that it MUST NOT be "
+            },
+            {
+              "t": "nil",
+              "code": 1
+            },
+            {
+              "t": " and therefore must always represent a 20-byte address. This means that blob transactions cannot have the form of a create transaction."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The field max_fee_per_blob_gas is a uint256 and the field blob_versioned_hashes represents a list of hash outputs from kzg_to_versioned_hash.",
+          "rich": [
+            {
+              "t": "The field "
+            },
+            {
+              "t": "max_fee_per_blob_gas",
+              "code": 1
+            },
+            {
+              "t": " is a "
+            },
+            {
+              "t": "uint256",
+              "code": 1
+            },
+            {
+              "t": " and the field "
+            },
+            {
+              "t": "blob_versioned_hashes",
+              "code": 1
+            },
+            {
+              "t": " represents a list of hash outputs from "
+            },
+            {
+              "t": "kzg_to_versioned_hash",
+              "code": 1
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The EIP-2718 ReceiptPayload for this transaction is rlp([status, cumulative_transaction_gas_used, logs_bloom, logs]).",
+          "rich": [
+            {
+              "t": "The "
+            },
+            {
+              "t": "EIP-2718",
+              "href": "https://eips.ethereum.org/EIPS/eip-2718"
+            },
+            {
+              "t": " "
+            },
+            {
+              "t": "ReceiptPayload",
+              "code": 1
+            },
+            {
+              "t": " for this transaction is "
+            },
+            {
+              "t": "rlp([status, cumulative_transaction_gas_used, logs_bloom, logs])",
+              "code": 1
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 4,
+          "text": "Signature"
+        },
+        {
+          "type": "p",
+          "text": "The signature values y_parity, r, and s are calculated by constructing a secp256k1 signature over the following digest:",
+          "rich": [
+            {
+              "t": "The signature values "
+            },
+            {
+              "t": "y_parity",
+              "code": 1
+            },
+            {
+              "t": ", "
+            },
+            {
+              "t": "r",
+              "code": 1
+            },
+            {
+              "t": ", and "
+            },
+            {
+              "t": "s",
+              "code": 1
+            },
+            {
+              "t": " are calculated by constructing a secp256k1 signature over the following digest:"
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "keccak256(BLOB_TX_TYPE || rlp([chain_id, nonce, max_priority_fee_per_gas, max_fee_per_gas, gas_limit, to, value, data, access_list, max_fee_per_blob_gas, blob_versioned_hashes])).",
+          "rich": [
+            {
+              "t": "keccak256(BLOB_TX_TYPE || rlp([chain_id, nonce, max_priority_fee_per_gas, max_fee_per_gas, gas_limit, to, value, data, access_list, max_fee_per_blob_gas, blob_versioned_hashes]))",
+              "code": 1
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Header extension"
+        },
+        {
+          "type": "p",
+          "text": "The current header encoding is extended with two new 64-bit unsigned integer fields:"
+        },
+        {
+          "type": "ul",
+          "items": [
+            {
+              "text": "blob_gas_used is the total amount of blob gas consumed by the transactions within the block.",
+              "rich": [
+                {
+                  "t": "blob_gas_used",
+                  "code": 1
+                },
+                {
+                  "t": " is the total amount of blob gas consumed by the transactions within the block."
+                }
+              ]
+            },
+            {
+              "text": "excess_blob_gas is a running total of blob gas consumed in excess of the target, prior to the block. Blocks with above-target blob gas consumption increase this value, blocks with below-target blob gas consumption decrease it (bounded at 0).",
+              "rich": [
+                {
+                  "t": "excess_blob_gas",
+                  "code": 1
+                },
+                {
+                  "t": " is a running total of blob gas consumed in excess of the target, prior to the block. Blocks with above-target blob gas consumption increase this value, blocks with below-target blob gas consumption decrease it (bounded at 0)."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The resulting RLP encoding of the header is therefore:"
+        },
+        {
+          "type": "code",
+          "lang": "",
+          "text": "rlp([\n    parent_hash,\n    0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347, # ommers hash\n    coinbase,\n    state_root,\n    txs_root,\n    receipts_root,\n    logs_bloom,\n    0, # difficulty\n    number,\n    gas_limit,\n    gas_used,\n    timestamp,\n    extradata,\n    prev_randao,\n    0x0000000000000000, # nonce\n    base_fee_per_gas,\n    withdrawals_root,\n    blob_gas_used,\n    excess_blob_gas,\n])"
+        },
+        {
+          "type": "p",
+          "text": "The value of excess_blob_gas can be calculated using the parent header.",
+          "rich": [
+            {
+              "t": "The value of "
+            },
+            {
+              "t": "excess_blob_gas",
+              "code": 1
+            },
+            {
+              "t": " can be calculated using the parent header."
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "python",
+          "text": "def calc_excess_blob_gas(parent: Header) -> int:\n    if parent.excess_blob_gas + parent.blob_gas_used < TARGET_BLOB_GAS_PER_BLOCK:\n        return 0\n    else:\n        return parent.excess_blob_gas + parent.blob_gas_used - TARGET_BLOB_GAS_PER_BLOCK"
+        },
+        {
+          "type": "p",
+          "text": "For the first post-fork block, both parent.blob_gas_used and parent.excess_blob_gas are evaluated as 0.",
+          "rich": [
+            {
+              "t": "For the first post-fork block, both "
+            },
+            {
+              "t": "parent.blob_gas_used",
+              "code": 1
+            },
+            {
+              "t": " and "
+            },
+            {
+              "t": "parent.excess_blob_gas",
+              "code": 1
+            },
+            {
+              "t": " are evaluated as "
+            },
+            {
+              "t": "0",
+              "code": 1
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Gas accounting"
+        },
+        {
+          "type": "p",
+          "text": "We introduce blob gas as a new type of gas. It is independent of normal gas and follows its own targeting rule, similar to EIP-1559. We use the excess_blob_gas header field to store persistent data needed to compute the blob gas base fee. For now, only blobs are priced in blob gas.",
+          "rich": [
+            {
+              "t": "We introduce blob gas as a new type of gas. It is independent of normal gas and follows its own targeting rule, similar to EIP-1559. We use the "
+            },
+            {
+              "t": "excess_blob_gas",
+              "code": 1
+            },
+            {
+              "t": " header field to store persistent data needed to compute the blob gas base fee. For now, only blobs are priced in blob gas."
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "python",
+          "text": "def calc_blob_fee(header: Header, tx: Transaction) -> int:\n    return get_total_blob_gas(tx) * get_base_fee_per_blob_gas(header)\n\ndef get_total_blob_gas(tx: Transaction) -> int:\n    return GAS_PER_BLOB * len(tx.blob_versioned_hashes)\n\ndef get_base_fee_per_blob_gas(header: Header) -> int:\n    return fake_exponential(\n        MIN_BASE_FEE_PER_BLOB_GAS,\n        header.excess_blob_gas,\n        BLOB_BASE_FEE_UPDATE_FRACTION\n    )"
+        },
+        {
+          "type": "p",
+          "text": "The block validity conditions are modified to include blob gas checks (see the Execution layer validation section below)."
+        },
+        {
+          "type": "p",
+          "text": "The actual blob_fee as calculated via calc_blob_fee is deducted from the sender balance before transaction execution and burned, and is not refunded in case of transaction failure.",
+          "rich": [
+            {
+              "t": "The actual "
+            },
+            {
+              "t": "blob_fee",
+              "code": 1
+            },
+            {
+              "t": " as calculated via "
+            },
+            {
+              "t": "calc_blob_fee",
+              "code": 1
+            },
+            {
+              "t": " is deducted from the sender balance before transaction execution and burned, and is not refunded in case of transaction failure."
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Opcode to get versioned hashes"
+        },
+        {
+          "type": "p",
+          "text": "We add an instruction BLOBHASH (with opcode HASH_OPCODE_BYTE) which reads index from the top of the stack as big-endian uint256, and replaces it on the stack with tx.blob_versioned_hashes[index] if index < len(tx.blob_versioned_hashes), and otherwise with a zeroed bytes32 value. The opcode has a gas cost of HASH_OPCODE_GAS.",
+          "rich": [
+            {
+              "t": "We add an instruction "
+            },
+            {
+              "t": "BLOBHASH",
+              "code": 1
+            },
+            {
+              "t": " (with opcode "
+            },
+            {
+              "t": "HASH_OPCODE_BYTE",
+              "code": 1
+            },
+            {
+              "t": ") which reads "
+            },
+            {
+              "t": "index",
+              "code": 1
+            },
+            {
+              "t": " from the top of the stack as big-endian "
+            },
+            {
+              "t": "uint256",
+              "code": 1
+            },
+            {
+              "t": ", and replaces it on the stack with "
+            },
+            {
+              "t": "tx.blob_versioned_hashes[index]",
+              "code": 1
+            },
+            {
+              "t": " if "
+            },
+            {
+              "t": "index < len(tx.blob_versioned_hashes)",
+              "code": 1
+            },
+            {
+              "t": ", and otherwise with a zeroed "
+            },
+            {
+              "t": "bytes32",
+              "code": 1
+            },
+            {
+              "t": " value. The opcode has a gas cost of "
+            },
+            {
+              "t": "HASH_OPCODE_GAS",
+              "code": 1
+            },
+            {
+              "t": "."
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Point evaluation precompile"
+        },
+        {
+          "type": "p",
+          "text": "Add a precompile at POINT_EVALUATION_PRECOMPILE_ADDRESS that verifies a KZG proof which claims that a blob (represented by a commitment) evaluates to a given value at a given point.",
+          "rich": [
+            {
+              "t": "Add a precompile at "
+            },
+            {
+              "t": "POINT_EVALUATION_PRECOMPILE_ADDRESS",
+              "code": 1
+            },
+            {
+              "t": " that verifies a KZG proof which claims that a blob (represented by a commitment) evaluates to a given value at a given point."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The precompile costs POINT_EVALUATION_PRECOMPILE_GAS and executes the following logic:",
+          "rich": [
+            {
+              "t": "The precompile costs "
+            },
+            {
+              "t": "POINT_EVALUATION_PRECOMPILE_GAS",
+              "code": 1
+            },
+            {
+              "t": " and executes the following logic:"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "python",
+          "text": "def point_evaluation_precompile(input: Bytes) -> Bytes:\n    \"\"\"\n    Verify p(z) = y given commitment that corresponds to the polynomial p(x) and a KZG proof.\n    Also verify that the provided commitment matches the provided versioned_hash.\n    \"\"\"\n    # The data is encoded as follows: versioned_hash | z | y | commitment | proof | with z and y being padded 32 byte big endian values\n    assert len(input) == 192\n    versioned_hash = input[:32]\n    z = input[32:64]\n    y = input[64:96]\n    commitment = input[96:144]\n    proof = input[144:192]\n\n    # Verify commitment matches versioned_hash\n    assert kzg_to_versioned_hash(commitment) == versioned_hash\n\n    # Verify KZG proof with z and y in big endian format\n    assert verify_kzg_proof(commitment, z, y, proof)\n\n    # Return FIELD_ELEMENTS_PER_BLOB and BLS_MODULUS as padded 32 byte big endian values\n    return Bytes(U256(FIELD_ELEMENTS_PER_BLOB).to_be_bytes32() + U256(BLS_MODULUS).to_be_bytes32())"
+        },
+        {
+          "type": "p",
+          "text": "The precompile MUST reject non-canonical field elements (i.e. provided field elements MUST be strictly less than BLS_MODULUS).",
+          "rich": [
+            {
+              "t": "The precompile MUST reject non-canonical field elements (i.e. provided field elements MUST be strictly less than "
+            },
+            {
+              "t": "BLS_MODULUS",
+              "code": 1
+            },
+            {
+              "t": ")."
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Consensus layer validation"
+        },
+        {
+          "type": "p",
+          "text": "On the consensus layer the blobs are referenced, but not fully encoded, in the beacon block body. Instead of embedding the full contents in the body, the blobs are propagated separately, as \"sidecars\"."
+        },
+        {
+          "type": "p",
+          "text": "This \"sidecar\" design provides forward compatibility for further data increases by black-boxing is_data_available(): with full sharding is_data_available() can be replaced by data-availability-sampling (DAS) thus avoiding all blobs being downloaded by all beacon nodes on the network.",
+          "rich": [
+            {
+              "t": "This \"sidecar\" design provides forward compatibility for further data increases by black-boxing "
+            },
+            {
+              "t": "is_data_available()",
+              "code": 1
+            },
+            {
+              "t": ": with full sharding "
+            },
+            {
+              "t": "is_data_available()",
+              "code": 1
+            },
+            {
+              "t": " can be replaced by data-availability-sampling (DAS) thus avoiding all blobs being downloaded by all beacon nodes on the network."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Note that the consensus layer is tasked with persisting the blobs for data availability, the execution layer is not."
+        },
+        {
+          "type": "p",
+          "text": "The ethereum/consensus-specs repository defines the following consensus layer changes involved in this EIP:",
+          "rich": [
+            {
+              "t": "The "
+            },
+            {
+              "t": "ethereum/consensus-specs",
+              "code": 1
+            },
+            {
+              "t": " repository defines the following consensus layer changes involved in this EIP:"
+            }
+          ]
+        },
+        {
+          "type": "ul",
+          "items": [
+            {
+              "text": "Beacon chain: process updated beacon blocks and ensure blobs are available."
+            },
+            {
+              "text": "P2P network: gossip and sync updated beacon block types and new blob sidecars."
+            },
+            {
+              "text": "Honest validator: produce beacon blocks with blobs; sign and publish the associated blob sidecars."
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Execution layer validation"
+        },
+        {
+          "type": "p",
+          "text": "On the execution layer, the block validity conditions are extended as follows:"
+        },
+        {
+          "type": "code",
+          "lang": "python",
+          "text": "def validate_block(block: Block) -> None:\n    ...\n\n    # check that the excess blob gas was updated correctly\n    assert block.header.excess_blob_gas == calc_excess_blob_gas(block.parent.header)\n\n    blob_gas_used = 0\n\n    for tx in block.transactions:\n        ...\n\n        # modify the check for sufficient balance\n        max_total_fee = tx.gas * tx.max_fee_per_gas\n        if get_tx_type(tx) == BLOB_TX_TYPE:\n            max_total_fee += get_total_blob_gas(tx) * tx.max_fee_per_blob_gas\n        assert signer(tx).balance >= max_total_fee\n\n        ...\n\n        # add validity logic specific to blob txs\n        if get_tx_type(tx) == BLOB_TX_TYPE:\n            # there must be at least one blob\n            assert len(tx.blob_versioned_hashes) > 0\n\n            # all versioned blob hashes must start with VERSIONED_HASH_VERSION_KZG\n            for h in tx.blob_versioned_hashes:\n                assert h[0] == VERSIONED_HASH_VERSION_KZG\n\n            # ensure that the user was willing to at least pay the current blob base fee\n            assert tx.max_fee_per_blob_gas >= get_base_fee_per_blob_gas(block.header)\n\n            # keep track of total blob gas spent in the block\n            blob_gas_used += get_total_blob_gas(tx)\n\n    # ensure the total blob gas spent is at most equal to the limit\n    assert blob_gas_used <= MAX_BLOB_GAS_PER_BLOCK\n\n    # ensure blob_gas_used matches header\n    assert block.header.blob_gas_used == blob_gas_used\n"
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Networking"
+        },
+        {
+          "type": "p",
+          "text": "Blob transactions have two network representations. During transaction gossip responses (PooledTransactions), the EIP-2718 TransactionPayload of the blob transaction is wrapped to become:",
+          "rich": [
+            {
+              "t": "Blob transactions have two network representations. During transaction gossip responses ("
+            },
+            {
+              "t": "PooledTransactions",
+              "code": 1
+            },
+            {
+              "t": "), the EIP-2718 "
+            },
+            {
+              "t": "TransactionPayload",
+              "code": 1
+            },
+            {
+              "t": " of the blob transaction is wrapped to become:"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "",
+          "text": "rlp([tx_payload_body, blobs, commitments, proofs])"
+        },
+        {
+          "type": "p",
+          "text": "Each of these elements are defined as follows:"
+        },
+        {
+          "type": "ul",
+          "items": [
+            {
+              "text": "tx_payload_body - is the TransactionPayloadBody of standard EIP-2718 blob transaction",
+              "rich": [
+                {
+                  "t": "tx_payload_body",
+                  "code": 1
+                },
+                {
+                  "t": " - is the "
+                },
+                {
+                  "t": "TransactionPayloadBody",
+                  "code": 1
+                },
+                {
+                  "t": " of standard EIP-2718 blob transaction"
+                }
+              ]
+            },
+            {
+              "text": "blobs - list of Blob items",
+              "rich": [
+                {
+                  "t": "blobs",
+                  "code": 1
+                },
+                {
+                  "t": " - list of "
+                },
+                {
+                  "t": "Blob",
+                  "code": 1
+                },
+                {
+                  "t": " items"
+                }
+              ]
+            },
+            {
+              "text": "commitments - list of KZGCommitment of the corresponding blobs",
+              "rich": [
+                {
+                  "t": "commitments",
+                  "code": 1
+                },
+                {
+                  "t": " - list of "
+                },
+                {
+                  "t": "KZGCommitment",
+                  "code": 1
+                },
+                {
+                  "t": " of the corresponding "
+                },
+                {
+                  "t": "blobs",
+                  "code": 1
+                }
+              ]
+            },
+            {
+              "text": "proofs - list of KZGProof of the corresponding blobs and commitments",
+              "rich": [
+                {
+                  "t": "proofs",
+                  "code": 1
+                },
+                {
+                  "t": " - list of "
+                },
+                {
+                  "t": "KZGProof",
+                  "code": 1
+                },
+                {
+                  "t": " of the corresponding "
+                },
+                {
+                  "t": "blobs",
+                  "code": 1
+                },
+                {
+                  "t": " and "
+                },
+                {
+                  "t": "commitments",
+                  "code": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The node MUST validate tx_payload_body and verify the wrapped data against it. To do so, ensure that:",
+          "rich": [
+            {
+              "t": "The node MUST validate "
+            },
+            {
+              "t": "tx_payload_body",
+              "code": 1
+            },
+            {
+              "t": " and verify the wrapped data against it. To do so, ensure that:"
+            }
+          ]
+        },
+        {
+          "type": "ul",
+          "items": [
+            {
+              "text": "There are an equal number of tx_payload_body.blob_versioned_hashes, blobs, commitments, and proofs.",
+              "rich": [
+                {
+                  "t": "There are an equal number of "
+                },
+                {
+                  "t": "tx_payload_body.blob_versioned_hashes",
+                  "code": 1
+                },
+                {
+                  "t": ", "
+                },
+                {
+                  "t": "blobs",
+                  "code": 1
+                },
+                {
+                  "t": ", "
+                },
+                {
+                  "t": "commitments",
+                  "code": 1
+                },
+                {
+                  "t": ", and "
+                },
+                {
+                  "t": "proofs",
+                  "code": 1
+                },
+                {
+                  "t": "."
+                }
+              ]
+            },
+            {
+              "text": "The KZG commitments hash to the versioned hashes, i.e. kzg_to_versioned_hash(commitments[i]) == tx_payload_body.blob_versioned_hashes[i]",
+              "rich": [
+                {
+                  "t": "The KZG "
+                },
+                {
+                  "t": "commitments",
+                  "code": 1
+                },
+                {
+                  "t": " hash to the versioned hashes, i.e. "
+                },
+                {
+                  "t": "kzg_to_versioned_hash(commitments[i]) == tx_payload_body.blob_versioned_hashes[i]",
+                  "code": 1
+                }
+              ]
+            },
+            {
+              "text": "The KZG commitments match the corresponding blobs and proofs. (Note: this can be optimized using verify_blob_kzg_proof_batch, with a proof for a random evaluation at a point derived from the commitment and blob data for each blob)",
+              "rich": [
+                {
+                  "t": "The KZG "
+                },
+                {
+                  "t": "commitments",
+                  "code": 1
+                },
+                {
+                  "t": " match the corresponding "
+                },
+                {
+                  "t": "blobs",
+                  "code": 1
+                },
+                {
+                  "t": " and "
+                },
+                {
+                  "t": "proofs",
+                  "code": 1
+                },
+                {
+                  "t": ". (Note: this can be optimized using "
+                },
+                {
+                  "t": "verify_blob_kzg_proof_batch",
+                  "code": 1
+                },
+                {
+                  "t": ", with a proof for a random evaluation at a point derived from the commitment and blob data for each blob)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "For body retrieval responses (BlockBodies), the standard EIP-2718 blob transaction TransactionPayload is used.",
+          "rich": [
+            {
+              "t": "For body retrieval responses ("
+            },
+            {
+              "t": "BlockBodies",
+              "code": 1
+            },
+            {
+              "t": "), the standard EIP-2718 blob transaction "
+            },
+            {
+              "t": "TransactionPayload",
+              "code": 1
+            },
+            {
+              "t": " is used."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Nodes MUST NOT automatically broadcast blob transactions to their peers. Instead, those transactions are only announced using NewPooledTransactionHashes messages, and can then be manually requested via GetPooledTransactions.",
+          "rich": [
+            {
+              "t": "Nodes MUST NOT automatically broadcast blob transactions to their peers. Instead, those transactions are only announced using "
+            },
+            {
+              "t": "NewPooledTransactionHashes",
+              "code": 1
+            },
+            {
+              "t": " messages, and can then be manually requested via "
+            },
+            {
+              "t": "GetPooledTransactions",
+              "code": 1
+            },
+            {
+              "t": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rationale",
+      "number": 4,
+      "title": "Rationale",
+      "blocks": [
+        {
+          "type": "h",
+          "level": 3,
+          "text": "On the path to sharding"
+        },
+        {
+          "type": "p",
+          "text": "This EIP introduces blob transactions in the same format in which they are expected to exist in the final sharding specification. This provides a temporary but significant scaling relief for rollups by allowing them to initially scale to 0.375 MB per slot, with a separate fee market allowing fees to be very low while usage of this system is limited."
+        },
+        {
+          "type": "p",
+          "text": "The core goal of rollup scaling stopgaps is to provide temporary scaling relief, without imposing extra development burdens on rollups to take advantage of this relief. Today, rollups use calldata. In the future, rollups will have no choice but to use sharded data (also called \"blobs\") because sharded data will be much cheaper. Hence, rollups cannot avoid making a large upgrade to how they process data at least once along the way. But what we can do is ensure that rollups need to only upgrade once. This immediately implies that there are exactly two possibilities for a stopgap: (i) reducing the gas costs of existing calldata, and (ii) bringing forward the format that will be used for sharded data, but not yet actually sharding it. Previous EIPs were all a solution of category (i); this EIP is a solution of category (ii).",
+          "rich": [
+            {
+              "t": "The core goal of rollup scaling stopgaps is to provide temporary scaling relief, without imposing extra development burdens on rollups to take advantage of this relief. Today, rollups use calldata. In the future, rollups will have no choice but to use sharded data (also called \"blobs\") because sharded data will be much cheaper. Hence, rollups cannot avoid making a large upgrade to how they process data at least once along the way. But what we "
+            },
+            {
+              "t": "can",
+              "i": 1
+            },
+            {
+              "t": " do is ensure that rollups need to "
+            },
+            {
+              "t": "only",
+              "i": 1
+            },
+            {
+              "t": " upgrade once. This immediately implies that there are exactly two possibilities for a stopgap: (i) reducing the gas costs of existing calldata, and (ii) bringing forward the format that will be used for sharded data, but not yet actually sharding it. Previous EIPs were all a solution of category (i); this EIP is a solution of category (ii)."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The main tradeoff in designing this EIP is that of implementing more now versus having to implement more later: do we implement 25% of the work on the way to full sharding, or 50%, or 75%?"
+        },
+        {
+          "type": "p",
+          "text": "The work that is already done in this EIP includes:"
+        },
+        {
+          "type": "ul",
+          "items": [
+            {
+              "text": "A new transaction type, of the exact same format that will need to exist in \"full sharding\""
+            },
+            {
+              "text": "All of the execution-layer logic required for full sharding",
+              "rich": [
+                {
+                  "t": "All",
+                  "i": 1
+                },
+                {
+                  "t": " of the execution-layer logic required for full sharding"
+                }
+              ]
+            },
+            {
+              "text": "All of the execution / consensus cross-verification logic required for full sharding",
+              "rich": [
+                {
+                  "t": "All",
+                  "i": 1
+                },
+                {
+                  "t": " of the execution / consensus cross-verification logic required for full sharding"
+                }
+              ]
+            },
+            {
+              "text": "Layer separation between BeaconBlock verification and data availability sampling blobs",
+              "rich": [
+                {
+                  "t": "Layer separation between "
+                },
+                {
+                  "t": "BeaconBlock",
+                  "code": 1
+                },
+                {
+                  "t": " verification and data availability sampling blobs"
+                }
+              ]
+            },
+            {
+              "text": "Most of the BeaconBlock logic required for full sharding",
+              "rich": [
+                {
+                  "t": "Most of the "
+                },
+                {
+                  "t": "BeaconBlock",
+                  "code": 1
+                },
+                {
+                  "t": " logic required for full sharding"
+                }
+              ]
+            },
+            {
+              "text": "A self-adjusting independent base fee for blobs"
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The work that remains to be done to get to full sharding includes:"
+        },
+        {
+          "type": "ul",
+          "items": [
+            {
+              "text": "A low-degree extension of the commitments in the consensus layer to allow 2D sampling",
+              "rich": [
+                {
+                  "t": "A low-degree extension of the "
+                },
+                {
+                  "t": "commitments",
+                  "code": 1
+                },
+                {
+                  "t": " in the consensus layer to allow 2D sampling"
+                }
+              ]
+            },
+            {
+              "text": "An actual implementation of data availability sampling"
+            },
+            {
+              "text": "PBS (proposer/builder separation), to avoid requiring individual validators to process 32 MB of data in one slot"
+            },
+            {
+              "text": "Proof of custody or similar in-protocol requirement for each validator to verify a particular part of the sharded data in each block"
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "This EIP also sets the stage for longer-term protocol cleanups. For example, its (cleaner) gas base fee update rule could be applied to the primary basefee calculation."
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "How rollups would function"
+        },
+        {
+          "type": "p",
+          "text": "Instead of putting rollup block data in transaction calldata, rollups would expect rollup block submitters to put the data into blobs. This guarantees availability (which is what rollups need) but would be much cheaper than calldata. Rollups need data to be available once, long enough to ensure honest actors can construct the rollup state, but not forever."
+        },
+        {
+          "type": "p",
+          "text": "Optimistic rollups only need to actually provide the underlying data when fraud proofs are being submitted. The fraud proof can verify the transition in smaller steps, loading at most a few values of the blob at a time through calldata. For each value it would provide a KZG proof and use the point evaluation precompile to verify the value against the versioned hash that was submitted before, and then perform the fraud proof verification on that data as is done today."
+        },
+        {
+          "type": "p",
+          "text": "ZK rollups would provide two commitments to their transaction or state delta data: the blob commitment (which the protocol ensures points to available data) and the ZK rollup's own commitment using whatever proof system the rollup uses internally. They would use a proof of equivalence protocol, using the point evaluation precompile, to prove that the two commitments refer to the same data."
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Versioned hashes & precompile return data"
+        },
+        {
+          "type": "p",
+          "text": "We use versioned hashes (rather than commitments) as references to blobs in the execution layer to ensure forward compatibility with future changes. For example, if we need to switch to Merkle trees + STARKs for quantum-safety reasons, then we would add a new version, allowing the point evaluation precompile to work with the new format. Rollups would not have to make any EVM-level changes to how they work; sequencers would simply have to switch over to using a new transaction type at the appropriate time."
+        },
+        {
+          "type": "p",
+          "text": "However, the point evaluation happens inside a finite field, and it is only well defined if the field modulus is known. Smart contracts could contain a table mapping the commitment version to a modulus, but this would not allow smart contract to take into account future upgrades to a modulus that is not known yet. By allowing access to the modulus inside the EVM, the smart contract can be built so that it can use future commitments and proofs, without ever needing an upgrade."
+        },
+        {
+          "type": "p",
+          "text": "In the interest of not adding another precompile, we return the modulus and the polynomial degree directly from the point evaluation precompile. It can then be used by the caller. It is also \"free\" in that the caller can just ignore this part of the return value without incurring an extra cost -- systems that remain upgradable for the foreseeable future will likely use this route for now."
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Base fee per blob gas update rule"
+        },
+        {
+          "type": "p",
+          "text": "The base fee per blob gas update rule is intended to approximate the formula base_fee_per_blob_gas = MIN_BASE_FEE_PER_BLOB_GAS * e**(excess_blob_gas / BLOB_BASE_FEE_UPDATE_FRACTION), where excess_blob_gas is the total \"extra\" amount of blob gas that the chain has consumed relative to the \"targeted\" number (TARGET_BLOB_GAS_PER_BLOCK per block). Like EIP-1559, it's a self-correcting formula: as the excess goes higher, the base_fee_per_blob_gas increases exponentially, reducing usage and eventually forcing the excess back down.",
+          "rich": [
+            {
+              "t": "The base fee per blob gas update rule is intended to approximate the formula "
+            },
+            {
+              "t": "base_fee_per_blob_gas = MIN_BASE_FEE_PER_BLOB_GAS * e**(excess_blob_gas / BLOB_BASE_FEE_UPDATE_FRACTION)",
+              "code": 1
+            },
+            {
+              "t": ", where "
+            },
+            {
+              "t": "excess_blob_gas",
+              "code": 1
+            },
+            {
+              "t": " is the total \"extra\" amount of blob gas that the chain has consumed relative to the \"targeted\" number ("
+            },
+            {
+              "t": "TARGET_BLOB_GAS_PER_BLOCK",
+              "code": 1
+            },
+            {
+              "t": " per block). Like EIP-1559, it's a self-correcting formula: as the excess goes higher, the "
+            },
+            {
+              "t": "base_fee_per_blob_gas",
+              "code": 1
+            },
+            {
+              "t": " increases exponentially, reducing usage and eventually forcing the excess back down."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The block-by-block behavior is roughly as follows. If block N consumes X blob gas, then in block N+1 excess_blob_gas increases by X - TARGET_BLOB_GAS_PER_BLOCK, and so the base_fee_per_blob_gas of block N+1 increases by a factor of e**((X - TARGET_BLOB_GAS_PER_BLOCK) / BLOB_BASE_FEE_UPDATE_FRACTION). Hence, it has a similar effect to the existing EIP-1559, but is more \"stable\" in the sense that it responds in the same way to the same total usage regardless of how it's distributed.",
+          "rich": [
+            {
+              "t": "The block-by-block behavior is roughly as follows. If block "
+            },
+            {
+              "t": "N",
+              "code": 1
+            },
+            {
+              "t": " consumes "
+            },
+            {
+              "t": "X",
+              "code": 1
+            },
+            {
+              "t": " blob gas, then in block "
+            },
+            {
+              "t": "N+1",
+              "code": 1
+            },
+            {
+              "t": " "
+            },
+            {
+              "t": "excess_blob_gas",
+              "code": 1
+            },
+            {
+              "t": " increases by "
+            },
+            {
+              "t": "X - TARGET_BLOB_GAS_PER_BLOCK",
+              "code": 1
+            },
+            {
+              "t": ", and so the "
+            },
+            {
+              "t": "base_fee_per_blob_gas",
+              "code": 1
+            },
+            {
+              "t": " of block "
+            },
+            {
+              "t": "N+1",
+              "code": 1
+            },
+            {
+              "t": " increases by a factor of "
+            },
+            {
+              "t": "e**((X - TARGET_BLOB_GAS_PER_BLOCK) / BLOB_BASE_FEE_UPDATE_FRACTION)",
+              "code": 1
+            },
+            {
+              "t": ". Hence, it has a similar effect to the existing EIP-1559, but is more \"stable\" in the sense that it responds in the same way to the same total usage regardless of how it's distributed."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The parameter BLOB_BASE_FEE_UPDATE_FRACTION controls the maximum rate of change of the base fee per blob gas. It is chosen to target a maximum change rate of e**(TARGET_BLOB_GAS_PER_BLOCK / BLOB_BASE_FEE_UPDATE_FRACTION) ≈ 1.125 per block.",
+          "rich": [
+            {
+              "t": "The parameter "
+            },
+            {
+              "t": "BLOB_BASE_FEE_UPDATE_FRACTION",
+              "code": 1
+            },
+            {
+              "t": " controls the maximum rate of change of the base fee per blob gas. It is chosen to target a maximum change rate of "
+            },
+            {
+              "t": "e**(TARGET_BLOB_GAS_PER_BLOCK / BLOB_BASE_FEE_UPDATE_FRACTION) ≈ 1.125",
+              "code": 1
+            },
+            {
+              "t": " per block."
+            }
+          ]
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Throughput"
+        },
+        {
+          "type": "p",
+          "text": "The values for TARGET_BLOB_GAS_PER_BLOCK and MAX_BLOB_GAS_PER_BLOCK are chosen to correspond to a target of 3 blobs (0.375 MB) and maximum of 6 blobs (0.75 MB) per block. These small initial limits are intended to minimize the strain on the network created by this EIP and are expected to be increased in future upgrades as the network demonstrates reliability under larger blocks.",
+          "rich": [
+            {
+              "t": "The values for "
+            },
+            {
+              "t": "TARGET_BLOB_GAS_PER_BLOCK",
+              "code": 1
+            },
+            {
+              "t": " and "
+            },
+            {
+              "t": "MAX_BLOB_GAS_PER_BLOCK",
+              "code": 1
+            },
+            {
+              "t": " are chosen to correspond to a target of 3 blobs (0.375 MB) and maximum of 6 blobs (0.75 MB) per block. These small initial limits are intended to minimize the strain on the network created by this EIP and are expected to be increased in future upgrades as the network demonstrates reliability under larger blocks."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "backwards compatibility",
+      "number": 5,
+      "title": "Backwards Compatibility",
+      "blocks": [
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Blob non-accessibility"
+        },
+        {
+          "type": "p",
+          "text": "This EIP introduces a transaction type that has a distinct mempool version and execution-payload version, with only one-way convertibility between the two. The blobs are in the network representation and not in the consensus representation; instead, they are coupled with the beacon block. This means that there is now a part of a transaction that will not be accessible from the web3 API."
+        },
+        {
+          "type": "h",
+          "level": 3,
+          "text": "Mempool issues"
+        },
+        {
+          "type": "p",
+          "text": "Blob transactions have a large data size at the mempool layer, which poses a mempool DoS risk, though not an unprecedented one as this also applies to transactions with large amounts of calldata."
+        },
+        {
+          "type": "p",
+          "text": "By only broadcasting announcements for blob transactions, receiving nodes will have control over which and how many transactions to receive, allowing them to throttle throughput to an acceptable level. EIP-5793 will give further fine-grained control to nodes by extending the NewPooledTransactionHashes announcement messages to include the transaction type and size.",
+          "rich": [
+            {
+              "t": "By only broadcasting announcements for blob transactions, receiving nodes will have control over which and how many transactions to receive, allowing them to throttle throughput to an acceptable level. "
+            },
+            {
+              "t": "EIP-5793",
+              "href": "https://eips.ethereum.org/EIPS/eip-5793"
+            },
+            {
+              "t": " will give further fine-grained control to nodes by extending the "
+            },
+            {
+              "t": "NewPooledTransactionHashes",
+              "code": 1
+            },
+            {
+              "t": " announcement messages to include the transaction type and size."
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "In addition, we recommend including a 1.1x base fee per blob gas bump requirement to the mempool transaction replacement rules."
+        }
+      ]
+    },
+    {
+      "id": "test cases",
+      "number": 6,
+      "title": "Test Cases",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Execution layer test cases for this EIP can be found in the eip4844_blobs of the ethereum/execution-spec-tests repository. Consensus layer test cases can be found here.",
+          "rich": [
+            {
+              "t": "Execution layer test cases for this EIP can be found in the "
+            },
+            {
+              "t": "eip4844_blobs",
+              "href": "https://github.com/ethereum/execution-spec-tests/tree/1983444bbe1a471886ef7c0e82253ffe2a4053e1/tests/cancun/eip4844_blobs",
+              "code": 1
+            },
+            {
+              "t": " of the "
+            },
+            {
+              "t": "ethereum/execution-spec-tests",
+              "code": 1
+            },
+            {
+              "t": " repository. Consensus layer test cases can be found "
+            },
+            {
+              "t": "here",
+              "href": "https://github.com/ethereum/consensus-specs/tree/2297c09b7e457a13f7b2261a28cb45777be82f83/tests/core/pyspec/eth2spec/test/deneb"
+            },
+            {
+              "t": "."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security considerations",
+      "number": 7,
+      "title": "Security Considerations",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "This EIP increases the bandwidth requirements per beacon block by a maximum of ~0.75 MB. This is 40% larger than the theoretical maximum size of a block today (30M gas / 16 gas per calldata byte = 1.875M bytes), and so it will not greatly increase worst-case bandwidth. Post-merge, block times are static rather than an unpredictable Poisson distribution, giving a guaranteed period of time for large blocks to propagate."
+        },
+        {
+          "type": "p",
+          "text": "The sustained load of this EIP is much lower than alternatives that reduce calldata costs, even if the calldata is limited, because there is no expectation that the blobs need to be stored for as long as an execution payload. This makes it possible to implement a policy that these blobs must be kept for at least a certain period. The specific value chosen is MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS epochs, which is around 18 days, a much shorter delay compared to proposed (but yet to be implemented) one-year rotation times for execution payload history.",
+          "rich": [
+            {
+              "t": "The "
+            },
+            {
+              "t": "sustained",
+              "i": 1
+            },
+            {
+              "t": " load of this EIP is much lower than alternatives that reduce calldata costs, even if the calldata is limited, because there is no expectation that the blobs need to be stored for as long as an execution payload. This makes it possible to implement a policy that these blobs must be kept for at least a certain period. The specific value chosen is "
+            },
+            {
+              "t": "MIN_EPOCHS_FOR_BLOB_SIDECARS_REQUESTS",
+              "code": 1
+            },
+            {
+              "t": " epochs, which is around 18 days, a much shorter delay compared to proposed (but yet to be implemented) one-year rotation times for execution payload history."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "copyright",
+      "number": 8,
+      "title": "Copyright",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Copyright and related rights waived via CC0.",
+          "rich": [
+            {
+              "t": "Copyright and related rights waived via "
+            },
+            {
+              "t": "CC0",
+              "href": "https://eips.ethereum.org/LICENSE"
+            },
+            {
+              "t": "."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -62,7 +62,9 @@ export function blockHeight(block: Block, m: PageMetrics): number {
     case 'figure':
       return Math.min(m.width, 560) * (FIGURE_ASPECT[block.figure] ?? 0.6) + gap * 2.5;
     case 'math':
-      return m.fontSize * 5 + gap;
+      return (1 + (block.more?.length ?? 0)) * m.fontSize * (block.more ? 3.4 : 4) + gap * 1.6;
+    case 'fn':
+      return textLines(block.text, charsPerLine(m, m.fontSize * 0.8) - 3) * m.lineHeight * 0.8 + gap * 0.8;
     case 'defs':
       return block.items.reduce((h, item) => h + textLines(item.def, charsPerLine(m) - 6) * m.lineHeight, gap * 2);
     case 'code':

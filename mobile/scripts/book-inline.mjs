@@ -10,7 +10,7 @@ export function normalizeSpans(spans) {
     if (!t) continue;
     prevSpace = t.endsWith(' ');
     const last = out[out.length - 1];
-    const same = last && ['b', 'i', 'code', 'sup', 'href'].every((k) => last[k] === s[k]);
+    const same = last && ['b', 'i', 'code', 'sup', 'sub', 'href', 'math', 'fnref'].every((k) => last[k] === s[k]);
     if (same) last.t += t;
     else out.push({ ...s, t });
   }
@@ -22,5 +22,5 @@ export const plain = (spans) => spans.map((s) => s.t).join('');
 
 /** Spans carry no styling at all: store plain text only. */
 export function richOrNull(spans) {
-  return spans.some((s) => s.b || s.i || s.code || s.sup || s.href) ? spans : undefined;
+  return spans.some((s) => s.b || s.i || s.code || s.sup || s.sub || s.href) ? spans : undefined;
 }

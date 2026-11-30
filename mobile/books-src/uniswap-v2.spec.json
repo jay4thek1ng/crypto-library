@@ -1,0 +1,25 @@
+{
+  "id": "uniswap-v2",
+  "title": "Uniswap v2 Core",
+  "author": "Hayden Adams, Noah Zinsmeister, Dan Robinson",
+  "titleLines": ["hayden@uniswap.org · noah@uniswap.org · dan@paradigm.xyz", "March 2020"],
+  "year": 2020,
+  "math": true,
+  "kickers": ["Summary", "Section 1", "Section 2", "Section 3", "Sources", "Section 4"],
+  "source": {
+    "pdf": "library/defi/uniswap-v2.pdf",
+    "url": "https://uniswap.org/whitepaper.pdf",
+    "file": "https://github.com/Uniswap/docs/blob/54f3200b76e2e01646c41c9b484600d1fd355c6b/archive/static/whitepaper.pdf",
+    "sha256": "32f8efd517767d8effb908e322df5ed1fe746ad0a3e642d49596cf2de1a6d21d",
+    "extractedWith": "Transcribed from the PDF into Markdown with TeX math; prose checked word for word against pdftotext 25.03 output (books-src/uniswap-v2.pdf.txt)"
+  },
+  "license": {
+    "name": "MIT",
+    "notice": "Copyright (c) 2026 Uniswap Labs. The paper is distributed in the Uniswap/docs repository under the MIT License."
+  },
+  "check": {
+    "pdfText": "books-src/uniswap-v2.pdf.txt",
+    "footnoteLines": [[104, 106], [169, 174], [229, 234], [298, 305], [375, 376], [432, 436], [496, 508], [561, 565]]
+  },
+  "figures": {}
+}
