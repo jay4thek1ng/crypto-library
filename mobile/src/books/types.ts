@@ -9,7 +9,8 @@ export type MathNode =
   | { t: 'sup'; b: MathNode[]; s: MathNode[] }
   | { t: 'sub'; b: MathNode[]; s: MathNode[] }
   | { t: 'subsup'; b: MathNode[]; sub: MathNode[]; sup: MathNode[] }
-  | { t: 'sum'; from: MathNode[]; to: MathNode[] }
+  /** A big operator with limits: ∑ unless `op` says otherwise (∏). */
+  | { t: 'sum'; from: MathNode[]; to: MathNode[]; op?: string }
   | { t: 'paren'; c: MathNode[] }
   | { t: 'sqrt'; c: MathNode[] }
   | { t: 'cases'; rows: { expr: MathNode[]; cond: MathNode[] }[] };
@@ -37,7 +38,8 @@ export type Block =
   | { type: 'defs'; items: { term: MathNode[]; def: string }[] }
   | { type: 'code'; lang: string; text: string }
   | { type: 'table'; title: string; head?: string[]; rows: string[][] }
-  | { type: 'refs'; items: { n: number; text: string }[] };
+  /** Reference list; `n` is a number ([1]) or an author-year key ([Nak09]). */
+  | { type: 'refs'; items: { n: number | string; text: string }[] };
 
 export interface Chapter {
   id: string;

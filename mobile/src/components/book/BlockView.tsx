@@ -172,17 +172,20 @@ export function BlockView({ block, theme, fontSize, lineHeight, width, cont, fir
           ))}
         </View>
       );
-    case 'refs':
+    case 'refs': {
+      // Author-year keys ([Max13a]) need a wider label column than numbers ([1]).
+      const labelW = Math.max(30, ...block.items.map((r) => String(r.n).length * fontSize * 0.86 * 0.55 + 14));
       return (
         <View style={{ gap: gap * 0.6 }}>
           {block.items.map((ref) => (
             <View key={ref.n} style={styles.li}>
-              <Text style={[body, { fontSize: fontSize * 0.86, lineHeight: lineHeight * 0.86, color: theme.accent, width: 30 }]}>[{ref.n}]</Text>
+              <Text style={[body, { fontSize: fontSize * 0.86, lineHeight: lineHeight * 0.86, color: theme.accent, width: labelW }]}>[{ref.n}]</Text>
               <Text style={[body, styles.liText, { fontSize: fontSize * 0.86, lineHeight: lineHeight * 0.86, color: theme.ink2 }]}>{ref.text}</Text>
             </View>
           ))}
         </View>
       );
+    }
   }
 }
 

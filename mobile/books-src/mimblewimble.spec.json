@@ -1,0 +1,28 @@
+{
+  "id": "mimblewimble",
+  "title": "Mimblewimble",
+  "author": "Andrew Poelstra",
+  "titleLines": ["grindelwald@wpsoftware.net", "2016-10-06 (commit e9f45ec)"],
+  "year": 2016,
+  "math": true,
+  "italicNotes": false,
+  "kickers": ["Summary", "Section 1", "Section 2", "Section 3", "Section 4", "Section 5", "Sources"],
+  "source": {
+    "pdf": "library/privacy/mimblewimble.pdf",
+    "url": "https://download.wpsoftware.net/bitcoin/wizardry/mimblewimble.pdf",
+    "file": "https://download.wpsoftware.net/bitcoin/wizardry/mimblewimble.pdf",
+    "sha256": "f9a8b8d7c7e2a63aeac0f146812188025696f58d113629717e9395d66dbb1ccb",
+    "extractedWith": "Transcribed from the PDF into Markdown with TeX math; prose checked word for word against pdftotext 25.03 output (books-src/mimblewimble.pdf.txt)"
+  },
+  "license": {
+    "name": "Public domain",
+    "notice": "Released into the public domain by the author (\u201cLicense. This work is released into the public domain.\u201d)."
+  },
+  "check": {
+    "pdfText": "books-src/mimblewimble.pdf.txt",
+    "footnoteLines": [[21, 23], [147, 147], [189, 194], [468, 468], [566, 566], [784, 786]],
+    "marginNumbers": true,
+    "looseRefs": true
+  },
+  "figures": {}
+}

@@ -80,7 +80,8 @@ export function blockHeight(block: Block, m: PageMetrics): number {
     case 'refs': {
       const small = m.fontSize * 0.86;
       const lh = m.lineHeight * 0.86;
-      return block.items.reduce((h, item) => h + textLines(item.text, charsPerLine(m, small) - 5) * lh + gap * 0.6, 0);
+      const label = Math.max(5, ...block.items.map((r) => String(r.n).length + 3));
+      return block.items.reduce((h, item) => h + textLines(item.text, charsPerLine(m, small) - label) * lh + gap * 0.6, 0);
     }
   }
 }

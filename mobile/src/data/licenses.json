@@ -1208,18 +1208,18 @@
       "sourceUrl": "https://download.wpsoftware.net/bitcoin/wizardry/mimblewimble.pdf",
       "checked": "2026-11-30",
       "license": "Public domain",
-      "status": "stated-in-document",
+      "status": "verified",
       "redistribution": "yes",
       "adaptation": "yes",
       "needsReview": false,
       "evidence": [
         {
           "source": "https://download.wpsoftware.net/bitcoin/wizardry/mimblewimble.pdf",
-          "note": "\"License. This work is released into the public domain.\""
+          "note": "Page 1 of the PDF (sha256 f9a8b8d7c7e2a63aeac0f146812188025696f58d113629717e9395d66dbb1ccb): \"License. This work is released into the public domain.\""
         }
       ],
-      "notes": "",
-      "edition": null
+      "notes": "Andrew Poelstra’s paper (not Tom Elvis Jedusor’s original text, which is a separate document). Public-domain dedication printed on page 1: no conditions; the book credits the author and links the source anyway.",
+      "edition": "Transcription of the 2016-10-06 PDF (commit e9f45ec; sha256 f9a8b8d7…1ccb) into Markdown with TeX math; prose, footnotes and references checked word for word against the PDF text."
     },
     {
       "id": "bulletproofs",

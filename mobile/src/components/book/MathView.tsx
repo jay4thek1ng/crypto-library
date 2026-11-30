@@ -113,7 +113,7 @@ function MathPart({ node, ctx }: { node: MathNode; ctx: Ctx }) {
       return (
         <View style={[styles.sum, { marginHorizontal: ctx.size * 0.15 }]}>
           <MathRow nodes={node.to} size={small.size} color={ctx.color} />
-          <Text style={{ fontFamily: MATH_FONTS.regular, fontSize: ctx.size * 1.7, lineHeight: ctx.size * 1.85, color: ctx.color }}>∑</Text>
+          <Text style={{ fontFamily: MATH_FONTS.regular, fontSize: ctx.size * 1.7, lineHeight: ctx.size * 1.85, color: ctx.color }}>{node.op ?? '∑'}</Text>
           <MathRow nodes={node.from} size={small.size} color={ctx.color} />
         </View>
       );

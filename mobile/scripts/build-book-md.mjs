@@ -25,6 +25,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 const PLACEHOLDER = /⟦([mRF])(\d+)⟧/;
+// "[3] text" or an author-year key "[BCD+14] text".
+const REF_LINE = /^\[(\d+|[A-Z][A-Za-z]*\+?\d+[a-z]?)\] (.*)$/;
 
 /** Pull math, footnotes and footnote markers out before Markdown parsing, leaving placeholders. */
 function extract(body) {
@@ -104,6 +106,8 @@ function para(spans) {
 function list(tok, math) {
   return {
     type: tok.ordered ? 'ol' : 'ul',
+    // A list resumed after a display equation keeps its numbering ("2. ...").
+    ...(tok.ordered && typeof tok.start === 'number' && tok.start !== 1 ? { start: tok.start } : {}),
     items: tok.items.map((item) => {
       const spans = [];
       let sub;
@@ -188,11 +192,11 @@ export function buildMdBook(spec, source) {
         }
         const display = tok.text.trim().match(/^⟦M(\d+)⟧$/);
         if (display) { add(displayMath(math[Number(display[1])])); break; }
-        if (spec.math && /^\[\d+\] /.test(tok.text)) {
+        if (spec.math && REF_LINE.test(tok.text.split('\n')[0])) {
           add({ type: 'refs', items: tok.text.split('\n').map((line) => {
-            const m = line.match(/^\[(\d+)\] (.*)$/);
+            const m = line.match(REF_LINE);
             if (!m) throw new Error(`Bad reference line: ${line}`);
-            return { n: Number(m[1]), text: decode(m[2].replace(/\\([$_*\[\]])/g, '$1')) };
+            return { n: /^\d+$/.test(m[1]) ? Number(m[1]) : m[1], text: decode(m[2].replace(/\\([$_*\[\]])/g, '$1')) };
           }) });
           break;
         }
@@ -206,7 +210,7 @@ export function buildMdBook(spec, source) {
         if (fnAt > 0) throw new Error('A footnote must start its own paragraph');
         const p = para(spans);
         // A paragraph that is entirely italic is an editor's note from the publisher.
-        const allItalic = p.rich && p.rich.every((s) => s.i);
+        const allItalic = spec.italicNotes !== false && p.rich && p.rich.every((s) => s.i);
         add(allItalic ? { type: 'note', ...p } : { type: 'p', ...p });
         break;
       }

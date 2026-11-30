@@ -8,7 +8,7 @@
 const SYMBOLS = {
   cdot: '·', times: '×', approx: '≈', geq: '≥', leq: '≤', neq: '≠', pm: '±', infty: '∞', ldots: '…', cdots: '⋯',
   in: '∈', to: '→', rightarrow: '→', leftarrow: '←', gets: '←', mid: '|', ast: '∗', star: '⋆', circ: '∘', equiv: '≡',
-  sum: '∑', prod: '∏', prime: '′', lbrack: '[', rbrack: ']', lvert: '|', rvert: '|', oplus: '⊕', otimes: '⊗', '{': '{', '}': '}',
+  sum: '∑', prod: '∏', subseteq: '⊆', subset: '⊂', setminus: '∖', backslash: '∖', cup: '∪', cap: '∩', forall: '∀', exists: '∃', square: '□', emptyset: '∅', prime: '′', lbrack: '[', rbrack: ']', lvert: '|', rvert: '|', oplus: '⊕', otimes: '⊗', '{': '{', '}': '}',
   ',': ' ', ';': ' ', quad: '  ', '!': '', '%': '%', '$': '$', '#': '#', '&': '&', '_': '_',
 };
 const GREEK = {
@@ -16,7 +16,13 @@ const GREEK = {
   lambda: 'λ', mu: 'μ', nu: 'ν', xi: 'ξ', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', phi: 'φ', varphi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
   Gamma: 'Γ', Delta: 'Δ', Theta: 'Θ', Lambda: 'Λ', Pi: 'Π', Sigma: 'Σ', Phi: 'Φ', Psi: 'Ψ', Omega: 'Ω',
 };
-const WORDS = new Set(['log', 'ln', 'exp', 'min', 'max', 'mod', 'sin', 'cos', 'lim']);
+const WORDS = new Set(['log', 'ln', 'exp', 'min', 'max', 'mod', 'sin', 'cos', 'lim',
+  // Algorithm and key names set upright in cryptography papers.
+  'sk', 'pk', 'Commit', 'Open', 'Setup', 'Sign', 'Verify', 'GenParams', 'true', 'false']);
+// \mathcal{A} and \mathbb{Z}: script and double-struck capitals.
+const CAL = { A: '𝒜', B: 'ℬ', C: '𝒞', D: '𝒟', E: 'ℰ', F: 'ℱ', G: '𝒢', H: 'ℋ', L: 'ℒ', M: 'ℳ', P: '𝒫', R: 'ℛ', S: '𝒮', T: '𝒯' };
+const BB = { F: '𝔽', G: '𝔾', N: 'ℕ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ' };
+const ACCENT = { hat: '\u0302', bar: '\u0304', tilde: '\u0303' };
 
 function tokenize(src) {
   const out = [];
@@ -78,6 +84,14 @@ export function parseTex(src) {
       if (c === 'frac') { const n = group(); const d = group(); return { t: 'frac', n, d }; }
       if (c === 'sqrt') return { t: 'sqrt', c: group() };
       if (c === 'text' || c === 'mathrm' || c === 'textrm' || c === 'texttt' || c === 'mathtt' || c === 'operatorname') return { t: 'x', v: rawGroup() };
+      if (c === 'mathcal' || c === 'mathbb') {
+        const ch = rawGroup().trim();
+        const v = (c === 'mathcal' ? CAL : BB)[ch];
+        if (!v) throw new Error(`No \\${c} glyph for ${ch}`);
+        return { t: c === 'mathcal' ? 'v' : 'x', v };
+      }
+      if (c in ACCENT) return { t: 'v', v: rawGroup().trim() + ACCENT[c] };
+      if (c === 'overset') { const over = group(); const base = group(); return { t: 'sup', b: base, s: over }; }
       if (c === 'left' || c === 'right') {
         const d = toks[i++];
         return { t: 'o', v: d.k === 'cmd' ? (SYMBOLS[d.v] ?? d.v) : d.v === '.' ? '' : d.v };
@@ -89,7 +103,7 @@ export function parseTex(src) {
           while (peek()?.k === 'sp') i++;
           if (peek()?.k === 'ch' && peek().v === '_') { i++; from = group(); } else if (peek()?.k === 'ch' && peek().v === '^') { i++; to = group(); }
         }
-        return { t: 'sum', from, to };
+        return { t: 'sum', from, to, ...(c === 'prod' ? { op: '∏' } : {}) };
       }
       if (c in GREEK) return { t: 'v', v: GREEK[c] };
       if (WORDS.has(c)) return { t: 'x', v: c };
@@ -152,7 +166,7 @@ export function texSpans(src) {
           break;
         }
         case 'paren': spans.push({ t: '(', ...flag }); walk(n.c, flag); spans.push({ t: ')', ...flag }); break;
-        case 'sum': spans.push({ t: '∑', ...flag }); break;
+        case 'sum': spans.push({ t: n.op ?? '∑', ...flag }); walk(n.from, { ...flag, sub: 1 }); walk(n.to, { ...flag, sup: 1 }); break;
       }
     }
   };
