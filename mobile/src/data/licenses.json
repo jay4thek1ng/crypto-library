@@ -79,13 +79,26 @@
       "title": "Solana: A New Architecture for a High Performance Blockchain",
       "sourceUrl": "https://solana.com/solana-whitepaper.pdf",
       "checked": "2026-11-30",
-      "license": "Unknown",
-      "status": "unknown",
-      "redistribution": "unknown",
-      "adaptation": "unknown",
+      "license": "Conflicting: no license on the paper; the solana.com site repo that ships the PDF is GPL-3.0",
+      "status": "conflicting",
+      "redistribution": "unclear",
+      "adaptation": "unclear",
       "needsReview": true,
-      "evidence": [],
-      "notes": "No license statement found in the source document (automated scan of the local copy). Check the official site or repository before converting.",
+      "evidence": [
+        {
+          "source": "https://github.com/solana-labs/whitepaper",
+          "note": "Official whitepaper repo (LaTeX source, figures, PDFs in 4 languages). No LICENSE file; GitHub reports no license; README has no license section. With no license, default copyright applies (all rights reserved)."
+        },
+        {
+          "source": "https://github.com/solana-foundation/solana-com/blob/main/apps/web/public/solana-whitepaper.pdf",
+          "note": "The PDF served at solana.com is committed in the solana.com website repo, whose LICENSE is \"GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007\". This copy differs from the library copy (sha256 17c29f77… vs be8c6a3b…)."
+        },
+        {
+          "source": "https://solana.com/tos",
+          "note": "Site terms: users may not \"Copy, reproduce, distribute, publicly perform or publicly display all portions of our Service, except as expressly permitted by us or our licensors\" or \"Modify our Service, remove any proprietary rights notices or markings, or otherwise make any derivative works based upon our Service.\""
+        }
+      ],
+      "notes": "Not cleared. The GPL-3.0 on the website repo most likely targets site code, and the site terms forbid copies and derivative works. Even if the GPL applies, an adapted edition would have to be released under GPL-3.0 with its source. Needs written permission from the Solana Foundation, or Jesse's call on relying on the GPL.",
       "edition": null
     },
     {
@@ -107,18 +120,26 @@
       "title": "Polkadot: Vision for a Heterogeneous Multi-Chain Framework",
       "sourceUrl": "https://assets.polkadot.network/PolkaDotPaper.pdf",
       "checked": "2026-11-30",
-      "license": "\"a Creative Commons license\" (version not stated)",
+      "license": "\"a Creative Commons license\" for the protocol specification; exact license never named",
       "status": "stated-in-document",
       "redistribution": "unknown",
       "adaptation": "unknown",
       "needsReview": true,
       "evidence": [
         {
-          "source": "library PDF (polkadot.pdf)",
-          "note": "\"Polkadot is intended to be a free and open project, the protocol specification being under a Creative Commons license and the code being placed under a FLOSS license.\""
+          "source": "https://github.com/w3f/polkadot-white-paper/blob/master/PolkaDotPaper.tex",
+          "note": "Section 2.1, the only license wording: \"Polkadot is intended to be a free and open project, the protocol specification being under a Creative Commons license and the code being placed under a FLOSS license.\" The preface also says: \"It is not intended to be a specification, formal or otherwise.\""
+        },
+        {
+          "source": "https://github.com/w3f/polkadot-white-paper",
+          "note": "Official repo (archived; mirror at polkadot-io/polkadot-white-paper): no LICENSE file, GitHub reports no license, README has no license section."
+        },
+        {
+          "source": "https://github.com/w3f/polkadot-spec",
+          "note": "The later Polkadot Protocol Specification (a different document) says \"any documentation or specification is licensed under the CC BY-SA 2.0\", while GitHub reports CC-BY-SA-4.0. This does not cover the 2016 paper."
         }
       ],
-      "notes": "RED FLAG: the CC variant is not named (could be NC or ND). Ask Web3 Foundation or find a licensed source before converting.",
+      "notes": "RED FLAG: the exact Creative Commons license cannot be determined from any official source. The sentence describes a future protocol specification, and the paper says it is not a specification, so it may not cover the paper at all. Not cleared; ask the Web3 Foundation which license, if any, applies.",
       "edition": null
     },
     {
@@ -140,13 +161,18 @@
       "title": "Cosmos: A Network of Distributed Ledgers",
       "sourceUrl": "https://github.com/cosmos/cosmos/blob/master/WHITEPAPER.md",
       "checked": "2026-11-30",
-      "license": "Unknown",
+      "license": "None stated (default copyright)",
       "status": "unknown",
       "redistribution": "unknown",
       "adaptation": "unknown",
       "needsReview": true,
-      "evidence": [],
-      "notes": "No license statement found in the source document (automated scan of the local copy). Check the official site or repository before converting.",
+      "evidence": [
+        {
+          "source": "https://github.com/cosmos/cosmos/blob/master/WHITEPAPER.md",
+          "note": "Official source of the whitepaper (the catalog links here). The cosmos/cosmos repo has no LICENSE file (GitHub reports none) and WHITEPAPER.md carries no license or copyright line."
+        }
+      ],
+      "notes": "Not cleared: with no license, default copyright applies. The sibling Tendermint and Cosmos SDK code repos are Apache-2.0, which does not extend to this repo. Ask the Interchain Foundation.",
       "edition": null
     },
     {
@@ -673,13 +699,18 @@
       "title": "Uniswap v2 Core",
       "sourceUrl": "https://uniswap.org/whitepaper.pdf",
       "checked": "2026-11-30",
-      "license": "Unknown",
-      "status": "unknown",
-      "redistribution": "unknown",
-      "adaptation": "unknown",
+      "license": "MIT (Uniswap Labs docs repo that hosts the PDF)",
+      "status": "repo-license",
+      "redistribution": "yes",
+      "adaptation": "yes",
       "needsReview": true,
-      "evidence": [],
-      "notes": "No license statement found in the source document (automated scan of the local copy). Check the official site or repository before converting.",
+      "evidence": [
+        {
+          "source": "https://github.com/Uniswap/docs/blob/main/archive/static/whitepaper.pdf",
+          "note": "Byte-identical to the library copy (sha256 32f8efd5…d21d). Repo LICENSE: \"MIT License, Copyright (c) 2026 Uniswap Labs\"."
+        }
+      ],
+      "notes": "Found while checking Uniswap v3; not in Jesse's next-six list. Looks clearable on the same footing as the Ethereum whitepaper (MIT repo license covering the file). Confirm before converting.",
       "edition": null
     },
     {
@@ -687,13 +718,26 @@
       "title": "Uniswap v3 Core",
       "sourceUrl": "https://uniswap.org/whitepaper-v3.pdf",
       "checked": "2026-11-30",
-      "license": "Unknown",
-      "status": "unknown",
-      "redistribution": "unknown",
-      "adaptation": "unknown",
+      "license": "GPL-3.0 (Uniswap Labs website repo that hosts the PDF); no license inside the paper",
+      "status": "repo-license",
+      "redistribution": "yes (GPL-3.0, with license text)",
+      "adaptation": "yes (copyleft: adaptation must be GPL-3.0 with source)",
       "needsReview": true,
-      "evidence": [],
-      "notes": "No license statement found in the source document (automated scan of the local copy). Check the official site or repository before converting.",
+      "evidence": [
+        {
+          "source": "https://github.com/Uniswap/org-v1/blob/main/static/whitepaper-v3.pdf",
+          "note": "Uniswap Labs' former uniswap.org site repo (archived) contains static/whitepaper-v3.pdf, byte-identical to the library copy (sha256 1be05d11…4494). Added 2021-03-23, last updated 2021-05-17. GitHub reports the repo license as GPL-3.0."
+        },
+        {
+          "source": "https://uniswap.org/terms-of-service",
+          "note": "Section 3: \"We own all intellectual property and other rights in each of our Products and its respective contents, including, but not limited to, software, text, images ... This intellectual property is available under the terms of our copyright licenses and our Trademark Guidelines.\""
+        },
+        {
+          "source": "library PDF (uniswap-v3.pdf)",
+          "note": "No license or copyright statement in the paper. The \"©\" in an earlier scan was a garbled bracket glyph in equation 5.2, not a copyright notice."
+        }
+      ],
+      "notes": "Strongest of the six, but copyleft and inferred from a repo license rather than stated in the paper. Converting means releasing the illustrated edition (text and figures) under GPL-3.0 and publishing its source; whether that pulls in the rest of the app is a judgement call. Needs Jesse's decision.",
       "edition": null
     },
     {
@@ -935,8 +979,25 @@
       "redistribution": "unknown",
       "adaptation": "unknown",
       "needsReview": true,
-      "evidence": [],
-      "notes": "No license statement found in the source document (automated scan of the local copy). Check the official site or repository before converting.",
+      "evidence": [
+        {
+          "source": "library PDF (chainlink-v2.pdf, 136 pages)",
+          "note": "No license, copyright or permission statement anywhere in the text."
+        },
+        {
+          "source": "https://github.com/smartcontractkit/documentation",
+          "note": "Docs repo is MIT (\"Copyright (c) 2026 SmartContract Chainlink Limited SEZC\") but does not contain the whitepaper (no PDF or whitepaper file in the tree)."
+        },
+        {
+          "source": "https://github.com/smartcontractkit/chainlink",
+          "note": "Code repo; no whitepaper in the tree."
+        },
+        {
+          "source": "https://chain.link/terms",
+          "note": "Terms page renders client-side; no readable license text could be retrieved."
+        }
+      ],
+      "notes": "Not cleared. The paper is hosted at research.chain.link with no license. Ask Chainlink Labs.",
       "edition": null
     },
     {
@@ -1000,13 +1061,30 @@
       "title": "Filecoin: A Decentralized Storage Network",
       "sourceUrl": "https://filecoin.io/filecoin.pdf",
       "checked": "2026-11-30",
-      "license": "Unknown",
+      "license": "None stated (Protocol Labs, 2017)",
       "status": "unknown",
       "redistribution": "unknown",
       "adaptation": "unknown",
       "needsReview": true,
-      "evidence": [],
-      "notes": "No license statement found in the source document (automated scan of the local copy). Check the official site or repository before converting.",
+      "evidence": [
+        {
+          "source": "library PDF (filecoin.pdf)",
+          "note": "Byline \"Protocol Labs, July 19, 2017\"; no license, copyright or permission statement in the text."
+        },
+        {
+          "source": "https://protocol.ai/blog/announcing-the-permissive-license-stack/",
+          "note": "Protocol Labs' MIT/Apache-2 default (2019) covers \"software projects\": \"We're adopting the MIT/Apache-2 dual license as a strong default governing the copyrights and patents for our software projects.\" It does not mention papers."
+        },
+        {
+          "source": "https://github.com/filecoin-project/specs",
+          "note": "Spec repo is dual MIT/Apache-2.0 (LICENSE-MIT, LICENSE-APACHE) but does not contain the whitepaper; neither do filecoin-docs or research."
+        },
+        {
+          "source": "https://fil.org/terms-of-use",
+          "note": "Filecoin Foundation site terms (fil.org, not filecoin.io): \"You may not publish, reproduce, distribute, display, perform, edit, adapt, modify, or otherwise exploit any part of the Website without our written consent.\""
+        }
+      ],
+      "notes": "Not cleared. Ask Protocol Labs whether the 2017 paper falls under their permissive license.",
       "edition": null
     },
     {

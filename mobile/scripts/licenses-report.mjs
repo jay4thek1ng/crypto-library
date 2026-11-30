@@ -38,6 +38,34 @@ const lines = [
     '',
   ]),
 ];
+// Hosted copies: the GitHub Pages site serves every catalog file under library/, and its service worker
+// can precache all of them. The app downloads them from there for offline reading.
+const HOST = 'https://jay4thek1ng.github.io/crypto-library/';
+const byId = new Map(data.papers.map((p) => [p.id, p]));
+const verdict = (p) => {
+  if (p.redistribution === 'no' || /^conditional/.test(p.redistribution)) return 'make link-only now';
+  if (/^yes/.test(p.redistribution) && !p.needsReview) return 'ok to host (keep notice)';
+  if (/^yes/.test(p.redistribution)) return 'probably ok; confirm';
+  return 'link-only until cleared';
+};
+const hosted = catalog.filter((c) => c.local).map((c) => ({ c, p: byId.get(c.id) }));
+const counts = hosted.reduce((m, { p }) => ((m[verdict(p)] = (m[verdict(p)] || 0) + 1), m), {});
+lines.push(
+  '## Hosted copies',
+  '',
+  `The library site (${HOST}) serves ${hosted.length} original files (${hosted.filter(({ c }) => c.localKind === 'pdf').length} PDFs, ${hosted.filter(({ c }) => c.localKind !== 'pdf').length} HTML copies). Its service worker can download all of them for offline use, and the app downloads them from there when a paper is opened. ${catalog.length - hosted.length} papers have no hosted copy and only link out.`,
+  '',
+  Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(' · '),
+  '',
+  'The app binary and the Expo web export bundle no original PDFs: they carry catalog.json, covers and the illustrated editions (all cleared). Community uploads are published as public PDFs by the app, which is separate user-generated redistribution and needs a takedown process.',
+  '',
+  '| Paper | Hosted file | Redistribute | Suggested |',
+  '| --- | --- | --- | --- |',
+  ...hosted
+    .sort((a, b) => ['make link-only now', 'link-only until cleared', 'probably ok; confirm', 'ok to host (keep notice)'].indexOf(verdict(a.p)) - ['make link-only now', 'link-only until cleared', 'probably ok; confirm', 'ok to host (keep notice)'].indexOf(verdict(b.p)))
+    .map(({ c, p }) => `| ${flag(p)}${esc(c.title)} (\`${c.id}\`) | ${c.local} | ${esc(p.redistribution)} | ${verdict(p)} |`),
+  '',
+);
 mkdirSync(join(root, '..', 'docs'), { recursive: true });
 writeFileSync(join(root, '..', 'docs', 'LICENSES.md'), lines.join('\n'));
 console.log(`docs/LICENSES.md: ${data.papers.length} papers`);
