@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import type { UploadShelf } from '../data/shelves';
 import { isUploadShelf } from '../data/shelves';
 
@@ -78,6 +79,11 @@ export function readUploadForm(input: {
 
 export function storageObjectName(id: string): string {
   return `${id}.pdf`;
+}
+
+/** A fresh object name. expo-crypto, not Web Crypto: Hermes has no globalThis.crypto on Android. */
+export function newStorageObjectName(): string {
+  return storageObjectName(randomUUID());
 }
 
 export function nowMs(): number {

@@ -18,7 +18,7 @@ import {
   publicUploadBlock,
   quotaBlockReason,
   readUploadForm,
-  storageObjectName,
+  newStorageObjectName,
   titleFromFileName,
 } from '../src/lib/upload';
 import { useTheme } from '../src/theme';
@@ -78,7 +78,7 @@ export default function UploadScreen() {
       const quota = await uploadQuota(library.deviceId);
       const blocked = quotaBlockReason(quota);
       if (blocked) throw new Error(blocked);
-      const objectName = storageObjectName(globalThis.crypto.randomUUID());
+      const objectName = newStorageObjectName();
       setStatus('Uploading…');
       await uploadPdfObject(objectName, { uri: pending.uri, webFile: pending.webFile });
       setStatus('Publishing…');
